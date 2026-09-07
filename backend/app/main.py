@@ -14,7 +14,6 @@ from backend.app.routers import (
     health,
     magento,
     onboarding,
-    operator,
     search,
     sync,
     token_usage,
@@ -38,7 +37,7 @@ from backend.app.wordpress.productqa.routers import (
 # Passing None does not merely hide them — FastAPI never registers the routes,
 # so /docs, /redoc and /openapi.json 404 exactly like any other unknown path.
 # A 403 would confirm the endpoint exists; a 404 says nothing. The schema is a
-# complete index of every licensing, sync, operator and admin route with its
+# complete index of every licensing, sync and admin route with its
 # payload shape and its auth header, so it is worth not publishing.
 #
 # Swagger's oauth2-redirect route is registered only alongside docs_url, so it
@@ -76,14 +75,15 @@ app.include_router(onboarding.router)
 # poll telling them their subscription is paused, nor for reporting on
 # themselves. See the note at the top of routers/licence_status.py.
 app.include_router(licence_status.router)
-# Operator analytics + cost console (Phase 4.4 + 4.5). Serves the HTML at
-# /operator (shell only, no data) and gated JSON at /api/operator/* behind
-# the X-Operator-Key header. No prefix — paths are absolute in the router.
-app.include_router(operator.router)
 
+# /operator and /api/operator/* were RETIRED on 2026-09-07 (ADMIN_CONSOLE_PLAN
+# §11). They were a single-key, no-accounts, no-audit console that the admin SPA
+# replaced screen for screen; running both meant two answers to every question
+# and one of them unattributable. The condition written here — "retired once the
+# SPA is live" — was met on 09-03.
+#
 # Admin console — real accounts, roles, audit (ADMIN_CONSOLE_PLAN.md §6).
-# Carries its own /api/admin/auth prefix. Runs alongside /operator rather than
-# replacing it; /api/operator/* is retired only once the SPA is live.
+# Carries its own /api/admin/auth prefix.
 #
 # Imported HERE and not at the top with the rest, inside a try. This package is
 # new, touches no storefront path, and the API must run identically without it —

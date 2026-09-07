@@ -16,11 +16,14 @@ the running stack, that was SEVEN live HTTP 500s, not one:
     GET /api/token-usage/me/models         (routers/token_usage.py)
     GET /api/token-usage/me/hourly         (routers/token_usage.py)
 
-plus nine SELECTs in routers/operator.py, which are individually fail-soft and
-so render zeros instead of erroring - the worse failure of the two.
+There were also nine SELECTs in routers/operator.py, individually fail-soft and
+so rendering zeros instead of erroring - the worse failure of the two. That file
+was retired on 2026-09-07, which removed those nine without fixing anything: the
+admin console reads the same ledger through admin/queries.py, on the same union,
+so the argument below is unchanged and the count is now twelve in three files.
 
-Twenty-one statements in four files read that table. They are NOT four
-independent bugs and they must not get four independent fixes: if the union
+Twelve statements in three files read that table. They are NOT three
+independent bugs and they must not get three independent fixes: if the union
 below is spelled out at each site, the day somebody adds a column or changes a
 mapping is the day two admin dashboards start disagreeing about a merchant's
 bill and nobody can say which one is lying. One derived table, defined once,

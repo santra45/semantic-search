@@ -54,10 +54,11 @@ from backend.app.services.database import get_db
 from backend.app.services.token_usage_service import TokenUsageTracker
 from backend.app.services import catalog, request_auth
 from backend.app.services.usage_ledger_read import LEDGER, provenance
-# Reused, not reimplemented: operator.py's gate is locked by default - with no
-# AICHATBOT_OPERATOR_KEY configured it 403s rather than falling open, which is
-# the behaviour every cross-tenant endpoint below needs.
-from backend.app.routers.operator import require_operator
+# There is deliberately no operator gate here. This file used to import
+# operator.py's require_operator for cross-tenant endpoints that no longer
+# exist; the import outlived them and was never used by anything below, so it
+# went with the router on 2026-09-07. Every endpoint here is /me/*, scoped by
+# the licence key the caller presents — see _get_client_from_auth.
 
 router = APIRouter(prefix="/token-usage", tags=["token-usage"])
 

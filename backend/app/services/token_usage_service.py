@@ -86,10 +86,12 @@ twenty-six statements that still read the dead table. The other twenty-four are
 raw SQL in five files this module does not own, and every one of them raises
 1146 today:
 
-    backend/app/routers/operator.py              9 SELECTs
     backend/app/routers/token_usage.py           5 SELECTs (its own raw SQL,
                                                  separate from the two here)
     backend/app/magento/chatbot/routers/usage.py 4 SELECTs
+
+routers/operator.py held another 9 and was retired on 2026-09-07, so the count
+above dropped from twenty-four to fifteen by deletion rather than by repair.
 
 Both routers are mounted in main.py. The same migration archived `usage_logs`,
 whose three writer functions in license_service.py are called UNGUARDED from ten

@@ -1,8 +1,9 @@
 """Fail-soft query helpers and the counting rules the read API must obey.
 
-Ported from routers/operator.py, which has run these against a live database for
-months. Same shapes, same names, so a query can be moved between the two without
-a rewrite while both consoles exist.
+Ported from routers/operator.py, which had run these against a live database for
+months before it was retired on 2026-09-07. That provenance is the reason to
+trust the counting rules below: they are not new, they are the ones that were
+already producing correct numbers. This file is now their only home.
 
 ────────────────────────────────────────────────────────────────────────────
 READS FAIL SOFT, WRITES FAIL LOUD.

@@ -88,7 +88,7 @@ export function System() {
     findings.push({
       tone: "warn",
       title: "The break-glass operator key is still configured",
-      body: "Anyone holding AICHATBOT_OPERATOR_KEY has owner rights, and their actions are logged as 'break-glass' with no named actor. It exists to bootstrap the first owner account. Remove it from the production .env now that real accounts exist — while it is set, RBAC and the audit trail are decorative.",
+      body: "Anyone holding AICHATBOT_OPERATOR_KEY has owner rights here, and their actions are logged as 'break-glass' with no named actor — so while it is set, RBAC and the audit trail are decorative. It exists to bootstrap the first owner account, which now exists. Since /operator was retired, this is the only thing the key still does: unsetting it in the production .env disables break-glass and costs nothing else.",
     });
   }
   if (data.flags.api_docs_public) {

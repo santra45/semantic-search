@@ -14,10 +14,16 @@ EMBED_DIM       = 3072
 WORDPRESS_API_URL = os.getenv("WC_LOCAL_URL")
 FALLBACK_SCORE_THRESHOLD = float(os.getenv("FALLBACK_SCORE_THRESHOLD", 0.58))
 
-# Operator analytics dashboard — gate for the all-tenant ops console (Phase
-# 4.4 + 4.5). Empty by default = the dashboard AND its API are LOCKED (403)
-# until an operator key is configured. Set AICHATBOT_OPERATOR_KEY to a long
-# random secret; it's checked against the X-Operator-Key request header.
+# Break-glass admin access. ONE READER LEFT: admin/deps.py:_check_break_glass,
+# which grants OWNER on the admin console to anyone presenting this in an
+# X-Operator-Key header, logging their actions as "break-glass" with no named
+# actor.
+#
+# It used to gate the /operator dashboard as well; that was retired on
+# 2026-09-07 (ADMIN_CONSOLE_PLAN §11), so bootstrapping the first owner account
+# is the ONLY thing this key is still for — and a real owner account exists.
+# Empty is the correct production value: _check_break_glass denies on an unset
+# key rather than matching an empty header against it.
 OPERATOR_KEY = os.getenv("AICHATBOT_OPERATOR_KEY", "")
 
 # ─── Boolean env flags ─────────────────────────────────────────────────────────

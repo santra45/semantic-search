@@ -86,6 +86,10 @@ def _check_break_glass(request: Request) -> bool:
     An unset OPERATOR_KEY denies. Without that check an empty header would match
     an empty configured key and hand out owner on a deployment that simply never
     configured one.
+
+    This is the LAST reader of that key — /operator was retired on 2026-09-07 —
+    so unsetting AICHATBOT_OPERATOR_KEY now disables break-glass entirely and
+    costs nothing else.
     """
     presented = request.headers.get("x-operator-key")
     if not presented or not OPERATOR_KEY:

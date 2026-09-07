@@ -114,7 +114,7 @@ uvicorn backend.app.main:app --host 0.0.0.0 --port 8000 --workers 4
 
 The interactive docs are **off by default** — `/docs`, `/redoc` and
 `/openapi.json` are not mounted, and 404 like any unknown path. The schema is a
-complete index of every licensing, sync, operator and admin route with its
+complete index of every licensing, sync and admin route with its
 payload shape and its auth header, so it is not something to publish from a
 production box.
 
