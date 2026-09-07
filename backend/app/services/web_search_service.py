@@ -57,6 +57,7 @@ feature is off for that tenant, full stop.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
 import re
@@ -232,6 +233,87 @@ def invalidate(client_id: str, store_code: Optional[str], sku: str) -> None:
         redis_client.delete(cache_key(client_id, store_code, sku))
     except Exception as exc:
         logger.warning("web grounding cache invalidate failed for %s: %s", sku, exc)
+
+
+# ── Staleness ───────────────────────────────────────────────────────────────
+#
+# WHAT MAKES A GROUNDING STALE IS NOT "THE PRODUCT WAS SAVED".
+#
+# The sync path is the only place that reliably learns a product changed, and
+# it sees every product on every full run. Invalidating on each of those would
+# evict the whole cache every sync — with the hourly cron default that turns a
+# 24h TTL into an hour, and every eviction is re-paid as a real search the next
+# time a shopper opens that PDP. On `always` mode over a large catalogue that is
+# the difference between a small bill and a large one.
+#
+# So the trigger is the CONTENT, not the event. A grounding is stale when the
+# fields that decide what it says have changed underneath it — and a price,
+# stock level or rating is not one of those.
+
+_FINGERPRINT_FIELDS = (
+    "name", "brand", "description", "short_description", "summary",
+    "merchant_info",
+)
+
+
+def source_fingerprint(payload: dict[str, Any]) -> str:
+    """Hash of the product fields a grounding actually depends on.
+
+    Two things read these: `_build_query_subject`, which searches on brand and
+    name — so a rename means the cached text describes a different product —
+    and `evaluate_thinness`, which reads the copy fields. A merchant who
+    finally writes a description has made the product non-thin, and the
+    grounding that stood in for that description must stop being used.
+
+    Deliberately NOT the whole payload, which `_payload_fingerprint` in the
+    sync routers already does for its own purpose. Price and stock move
+    constantly and change nothing about what the manufacturer says this thing
+    is; folding them in here would evict a good grounding on every price
+    update and charge for a fresh search to rebuild an identical one.
+    """
+    blob = "|".join(
+        str(payload.get(field) or "").strip() for field in _FINGERPRINT_FIELDS
+    )
+    return hashlib.md5(blob.encode("utf-8")).hexdigest()[:12]
+
+
+def invalidate_if_changed(
+    client_id: str,
+    store_code: Optional[str],
+    key: str,
+    payload: dict[str, Any],
+) -> bool:
+    """Drop this product's grounding if the product no longer matches it.
+
+    Returns True when something was dropped. Safe to call for every product on
+    every sync: the common case is one Redis GET that misses, because most
+    products have no grounding at all — this feature ships off, and even on it
+    only reaches products a shopper opened the chat panel on.
+
+    A grounding written before this shipped carries no fingerprint. Those are
+    left alone rather than evicted: they are at worst 24h from expiring on
+    their own, and treating "no fingerprint" as "changed" would evict every
+    existing grounding on the first sync after deploy, which is a bill nobody
+    asked for to fix nothing.
+    """
+    if not key:
+        return False
+
+    cached = get_cached(client_id, store_code, key)
+    if not cached:
+        return False
+
+    stored = str(cached.get("source_fp") or "")
+    if not stored or stored == source_fingerprint(payload):
+        return False
+
+    invalidate(client_id, store_code, key)
+    logger.info(
+        "web grounding invalidated for %s (client %s, store %s) — the product's "
+        "name, brand or copy changed since the search ran",
+        key, client_id, store_code,
+    )
+    return True
 
 
 # ── Domain allowlist ────────────────────────────────────────────────────────
@@ -475,6 +557,11 @@ def run_grounding(
         )
         return {
             "found": False,
+            # Stamped on the NEGATIVE too. "The web has nothing on this" is a
+            # verdict about a particular brand and name; rename the product and
+            # it stops applying, so this has to be re-checkable the same way a
+            # positive is.
+            "source_fp": source_fingerprint(payload),
             "usage": {"input": input_tokens, "output": output_tokens},
         }
 
@@ -492,6 +579,11 @@ def run_grounding(
         )
         return {
             "found": False,
+            # Stamped on the NEGATIVE too. "The web has nothing on this" is a
+            # verdict about a particular brand and name; rename the product and
+            # it stops applying, so this has to be re-checkable the same way a
+            # positive is.
+            "source_fp": source_fingerprint(payload),
             "usage": {"input": input_tokens, "output": output_tokens},
         }
 
@@ -502,6 +594,11 @@ def run_grounding(
         logger.info("web grounding: no citations returned for %r — discarded", subject)
         return {
             "found": False,
+            # Stamped on the NEGATIVE too. "The web has nothing on this" is a
+            # verdict about a particular brand and name; rename the product and
+            # it stops applying, so this has to be re-checkable the same way a
+            # positive is.
+            "source_fp": source_fingerprint(payload),
             "usage": {"input": input_tokens, "output": output_tokens},
         }
 
@@ -512,6 +609,7 @@ def run_grounding(
 
     return {
         "found": True,
+        "source_fp": source_fingerprint(payload),
         "subject": subject,
         "content": text[:MAX_GROUNDING_CHARS],
         "citations": kept[:6],

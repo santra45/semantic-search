@@ -36,7 +36,7 @@ from backend.app.services.embedding_key_service import (
     resolve_embedding_model,
 )
 from backend.app.services.license_service import increment_ingest_count
-from backend.app.services import tenancy_service
+from backend.app.services import tenancy_service, web_search_service
 from backend.app.services.qdrant_service import (
     CHUNKABLE_CONTENT_TYPES,
     delete_by_content_type,
@@ -305,6 +305,19 @@ def sync_batch(
                     store_code=store_code,
                     sparse_vector=sparse_vector,
                 )
+
+                # Drop web grounding that no longer describes this product.
+                # Keyed on entity_id here where Magento keys on sku: this
+                # plugin primes and reads the cache by WordPress post id, which
+                # IS the entity_id, because WooCommerce has no dependable
+                # store-wide sku. Same call, different key, for that reason.
+                if item.content_type == "product":
+                    web_search_service.invalidate_if_changed(
+                        license_data["client_id"],
+                        store_code,
+                        str(item.entity_id or ""),
+                        payload,
+                    )
 
             # Counted per ITEM, not per point — a FAQ entry that chunks into
             # six points is still one thing the merchant's progress bar should

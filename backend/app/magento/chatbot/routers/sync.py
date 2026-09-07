@@ -31,7 +31,7 @@ from backend.app.services.embedding_key_service import (
     resolve_embedding_model,
 )
 from backend.app.services.license_service import increment_ingest_count
-from backend.app.services import tenancy_service
+from backend.app.services import tenancy_service, web_search_service
 from backend.app.services.qdrant_service import (
     CHUNKABLE_CONTENT_TYPES,
     KNOWN_CONTENT_TYPES,
@@ -435,6 +435,22 @@ def sync_batch(
                     store_code=store_code,
                     sparse_vector=sparse_vector,
                 )
+
+                # The point is now the new product; any web grounding cached
+                # against the OLD one has to go with it. Keyed on sku, not
+                # entity_id, because that is what the grounding cache is keyed
+                # on — see web_search_service.cache_key.
+                #
+                # AFTER the upsert, deliberately. Evicting first and then
+                # failing the upsert would leave the index on old data with no
+                # grounding, which is the one combination neither path expects.
+                if item.content_type == "product":
+                    web_search_service.invalidate_if_changed(
+                        license_data["client_id"],
+                        store_code,
+                        str(payload.get("sku") or ""),
+                        payload,
+                    )
             # Item-level success — N chunks count as one item processed so
             # the Magento progress bar (items shipped vs items acked)
             # stays sane. Per-point counts would over-report by 5-10x for
