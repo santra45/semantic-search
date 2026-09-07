@@ -54,6 +54,7 @@ from typing import Optional, Union
 
 from fastapi import HTTPException, Request
 
+from backend.app import config
 from backend.app.services import licence_errors
 from sqlalchemy.orm import Session
 
@@ -362,8 +363,13 @@ def _enforce_search_quota(db: Session, license_data: dict) -> None:
     Do not arm this yet either way. usage_counters is only populated once every
     write site is wired, and license_service.check_search_quota() reads
     usage_logs, which the v2 migration renamed to usage_logs_archive_v1.
+
+    The flag is parsed in config.quota_enforcement_armed() and NOWHERE else.
+    This line used to read the env directly and require exactly "1" while the
+    admin routers accepted true/on/yes, so `=true` made the console report a
+    ceiling this function was not applying.
     """
-    if os.getenv("AICHATBOT_QUOTA_ENFORCEMENT", "0") != "1":
+    if not config.quota_enforcement_armed():
         return
 
     subscription_id = license_data.get("subscription_id")

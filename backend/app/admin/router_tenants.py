@@ -24,6 +24,7 @@ from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
+from backend.app import config
 from backend.app.admin import queries as q
 from backend.app.admin.deps import AdminActor, require_viewer
 from backend.app.services import license_key, usage_ledger_read
@@ -291,13 +292,8 @@ def overview(
         "usage_source": usage_ledger_read.provenance(db),
         # Quota figures are observational until this is armed. Shipping a limit
         # an operator believes is a ceiling is worse than showing no limit.
-        "quota_enforced": _quota_enforced(),
+        "quota_enforced": config.quota_enforcement_armed(),
     }
-
-
-def _quota_enforced() -> bool:
-    import os
-    return os.getenv("AICHATBOT_QUOTA_ENFORCEMENT", "").lower() in ("1", "true", "on", "yes")
 
 
 @router.get("/tenants")
@@ -571,5 +567,5 @@ def site_detail(
             for s in subs
         ],
         "window_days": days,
-        "quota_enforced": _quota_enforced(),
+        "quota_enforced": config.quota_enforcement_armed(),
     }

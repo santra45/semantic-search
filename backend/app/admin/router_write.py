@@ -31,6 +31,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
+from backend.app import config
 from backend.app.admin import queries as q
 from backend.app.admin.audit import mutate
 from backend.app.admin.deps import AdminActor, require_operator, require_owner
@@ -560,7 +561,7 @@ def set_subscription_plan(
             "request_limit": catalog.request_limit_for(body.plan),
             # Said on every response that changes a limit, because a limit
             # nobody enforces reads as a ceiling to whoever set it.
-            "quota_enforced": _quota_enforced()}
+            "quota_enforced": config.quota_enforcement_armed()}
 
 
 @router.patch("/subscriptions/{subscription_id}/term")
@@ -762,8 +763,3 @@ def restore_product(
         m.after = _snap_product(db, code)
         m.evict = []
     return {"success": True, "code": code, "is_sellable": True}
-
-
-def _quota_enforced() -> bool:
-    import os
-    return os.getenv("AICHATBOT_QUOTA_ENFORCEMENT", "").lower() in ("1", "true", "on", "yes")

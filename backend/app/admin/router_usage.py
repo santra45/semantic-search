@@ -12,6 +12,7 @@ from fastapi import APIRouter, Depends, Query, Request
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
+from backend.app import config
 from backend.app.admin import queries as q
 from backend.app.admin.deps import AdminActor, require_viewer
 from backend.app.services import usage_ledger_read
@@ -282,7 +283,15 @@ def health(
             # Every quota number the console shows is observational while this
             # is off. Surfaced so the UI can label limits "not enforced" rather
             # than implying a ceiling that does not exist.
+            #
+            # TWO FIELDS, BECAUSE THE RAW VALUE IS NOT THE ANSWER. The UI used
+            # to truthy-test the string, so `=false` read as ENFORCED — the
+            # exact overstatement this screen exists to catch. `_armed` is the
+            # resolved boolean and is the only thing worth branching on; the
+            # raw value stays so an operator who typed `ture` can see that
+            # they typed `ture` rather than wondering why nothing happened.
             "quota_enforcement": os.getenv("AICHATBOT_QUOTA_ENFORCEMENT", "") or None,
+            "quota_enforcement_armed": config.quota_enforcement_armed(),
             # While this is set, anyone holding it has owner rights and their
             # actions log as 'break-glass'. The console should say so loudly.
             "operator_key_configured": bool(os.getenv("AICHATBOT_OPERATOR_KEY", "")),

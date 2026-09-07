@@ -21,7 +21,11 @@ import { ErrorNote, Loading } from "../components/Bits";
  *
  *   quota_enforcement        Unset, which is WHY every request limit in this
  *                            console says "not enforced". Surfacing it here is
- *                            what connects that caveat to its cause.
+ *                            what connects that caveat to its cause. Branch on
+ *                            `_armed`, never on the raw string: a string is
+ *                            truthy in JS, so `=false` used to read as ENFORCED
+ *                            here — this screen asserting a ceiling that did
+ *                            not exist, which is the one thing it is for.
  *
  *   api_docs_public          /docs, /redoc and /openapi.json. Off by default.
  *                            When on, the schema hands out every route in the
@@ -41,6 +45,7 @@ interface HealthData {
   migrations: { version: string; filename: string; applied_at: string | null }[];
   flags: {
     quota_enforcement: string | null;
+    quota_enforcement_armed: boolean;
     operator_key_configured: boolean;
     api_docs_public: boolean;
   };
@@ -93,11 +98,19 @@ export function System() {
       body: "/docs, /redoc and /openapi.json are mounted, which publishes every route in this API — licensing, sync, operator and admin — with its payload shape and the header that authenticates it. Unset AICHATBOT_ENABLE_DOCS and restart. Reported from the running app, not the env file, so it reflects what is actually mounted.",
     });
   }
-  if (!data.flags.quota_enforcement) {
+  if (!data.flags.quota_enforcement_armed) {
+    // Set-but-not-armed is its own finding. "Unset" and "set to `flase`" have
+    // the same effect and completely different fixes, and the second one is
+    // held by someone who believes they already turned it on.
+    const raw = data.flags.quota_enforcement;
     findings.push({
       tone: "warn",
-      title: "Request quotas are not enforced",
-      body: "AICHATBOT_QUOTA_ENFORCEMENT is unset, so a tenant at 300% of plan keeps working. Every request limit shown in this console is observational — that caveat comes from here.",
+      title: raw
+        ? `Request quotas are not enforced — AICHATBOT_QUOTA_ENFORCEMENT is set to "${raw}"`
+        : "Request quotas are not enforced",
+      body: raw
+        ? `"${raw}" is not one of 1, true, on or yes, so it reads as off and a tenant at 300% of plan keeps working. If that was meant to arm enforcement, it did not. Every request limit shown in this console is observational — that caveat comes from here.`
+        : "AICHATBOT_QUOTA_ENFORCEMENT is unset, so a tenant at 300% of plan keeps working. Every request limit shown in this console is observational — that caveat comes from here.",
     });
   }
 
