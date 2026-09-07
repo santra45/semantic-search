@@ -2125,11 +2125,12 @@ def _build_answer_prompt(
             "stating it as ours is a promise we never made.\n"
             " - **Attribute it as general, and drop the store voice for it.** "
             "Everywhere else you speak as the store (\"our\", \"we\"). For anything "
-            "drawn from the web block you must NOT: write \"this model is generally "
-            "described as...\", \"according to the manufacturer...\", \"general "
-            "product information suggests...\". This is a deliberate, narrow "
-            "exception to the first-person rule above — the store is not the "
-            "publisher of these claims and must not appear to be.\n"
+            "drawn from the web block you must NOT use that voice — instead "
+            "attribute it explicitly: write \"this model is generally described "
+            "as...\", \"according to the manufacturer...\", \"general product "
+            "information suggests...\". This is a deliberate, narrow exception to "
+            "the first-person rule above — the store is not the publisher of these "
+            "claims and must not appear to be.\n"
         )
 
     if purpose == "preamble":

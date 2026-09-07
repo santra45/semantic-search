@@ -378,6 +378,7 @@ def build_answer_prompt(
     sources: list[dict],
     instruction: Optional[str] = None,
     contact: Optional[dict[str, Any]] = None,
+    web_grounding: Optional[dict[str, Any]] = None,
 ) -> str:
     """Build the full prompt for one product question.
 
@@ -401,6 +402,40 @@ def build_answer_prompt(
         + (rendered or "(no sources)")
         + "\n<<<END_REFERENCE_SOURCES>>>"
     )
+
+    # ── Web grounding (AIProductQA) ──────────────────────────────────────────
+    # Rendered as its own block OUTSIDE sources_blob, with strict precedence.
+    web_block = ""
+    web_rule = ""
+    if web_grounding:
+        from backend.app.services import web_search_service
+        web_block = "\n\n" + web_search_service.format_for_prompt(web_grounding)
+        web_rule = (
+            " - **General web information is your LAST resort, and it is not the "
+            "store's word.** A `WEB_INFORMATION` block may appear below the store's "
+            "own sources. It is public background about the product, gathered from "
+            "the open web — NOT written or checked by this store. Every store "
+            "source outranks it: the product's own data, pages, posts and FAQ "
+            "always win, and you use the web block ONLY for what none of them "
+            "cover. If a store source and the web block disagree, the store source "
+            "is correct and the web block is wrong — say the store's version and do "
+            "not mention the disagreement.\n"
+            " - **Never state a commercial term from the web block.** Price, "
+            "discounts, stock, availability, delivery times, shipping costs, "
+            "returns, refunds and warranty terms belong to THIS store and come "
+            "only from store sources. If the customer asks one of those and only "
+            "the web block touches it, treat it as not listed and say so — a "
+            "delivery time or warranty from someone else's website is not ours and "
+            "stating it as ours is a promise we never made.\n"
+            " - **Attribute it as general, and drop the store voice for it.** "
+            "Everywhere else you speak as the store (\"our\", \"we\"). For anything "
+            "drawn from the web block you must NOT use that voice — instead "
+            "attribute it explicitly: write \"this model is generally described "
+            "as...\", \"according to the manufacturer...\", \"general product "
+            "information suggests...\". This is a deliberate, narrow exception to "
+            "the first-person rule above — the store is not the publisher of these "
+            "claims and must not appear to be.\n"
+        )
 
     instruction_block = f"\n\nAdditional framing instruction: {instruction.strip()}" if instruction else ""
 
@@ -468,6 +503,7 @@ def build_answer_prompt(
         "numbered list when it genuinely makes a multi-part answer clearer (a set of steps, "
         "care instructions, or the options the sources lay out).\n"
         + source_rules
+        + web_rule
         + " - **Merchant guidance is authoritative.** When a product source carries a "
         "'Merchant guidance' block, weight it above anything you'd infer from the description "
         "— those are the store's own notes about this item.\n"
@@ -482,4 +518,5 @@ def build_answer_prompt(
         + "\n\n"
         f"Customer question: {query}"
         + f"\n\nSources:\n{sources_blob}"
+        + web_block
     )
