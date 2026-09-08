@@ -292,10 +292,20 @@ def format_product_source(source: dict, title: str) -> str:
             child_price = str(child.get("price", "") or "")
             if child_price:
                 child_price = f"{symbol}{child_price}"
-            child_lines.append(
-                f"  - {child.get('sku', '')}  {attr_bits}  "
-                f"{child_price}  {child.get('stock_status', '')}".strip()
-            )
+            # Label the columns. Unlabelled, this row is four bare tokens —
+            # "RVMD-1KG  size=1kg  139.99  instock" — and a price with no
+            # symbol in front of it has nothing marking where it ends, so the
+            # model ran the next column onto it and quoted a shopper a price of
+            # "139.99 instock". The labels cost a few tokens and remove the
+            # ambiguity whether or not the store sent a currency symbol.
+            bits = [f"  - {child.get('sku', '')}"]
+            if attr_bits:
+                bits.append(attr_bits)
+            if child_price:
+                bits.append(f"price: {child_price}")
+            if child.get("stock_status"):
+                bits.append(f"stock: {child.get('stock_status')}")
+            child_lines.append("  ".join(bits).rstrip())
         if child_lines:
             parts.append("Variations:\n" + "\n".join(child_lines))
 
