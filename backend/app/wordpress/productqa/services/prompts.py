@@ -18,6 +18,7 @@ commit, for the same reason.
 
 from __future__ import annotations
 
+import html
 import re
 from typing import Any, Optional
 
@@ -191,6 +192,21 @@ def _extract_custom_field_lines(source: dict) -> list[str]:
     return lines
 
 
+def _currency_symbol(source: dict) -> str:
+    """The store's currency symbol, ready to prefix a bare price.
+
+    The plugin sends `currency_symbol` ("$") alongside the ISO `currency`
+    ("USD"), but this module used to render the code alone. An ISO code is not
+    a symbol, so the model had to pick one itself — and the only money example
+    in the prompt rules was a hardcoded "£50", which it duly copied. A US store
+    quoted its prices in pounds. Render the symbol the store actually sent and
+    the model has nothing left to guess.
+
+    Arrives HTML-escaped from WooCommerce (`&#36;`, `&pound;`), hence unescape.
+    """
+    return html.unescape(str(source.get("currency_symbol") or ""))
+
+
 def format_product_source(source: dict, title: str) -> str:
     """Render the on-page product for the prompt — the full picture.
 
@@ -209,10 +225,14 @@ def format_product_source(source: dict, title: str) -> str:
     if source.get("stock_status"):
         parts.append(f"Stock: {source.get('stock_status')}")
 
+    # Hoisted above the price block on purpose: the variations list below also
+    # needs it, and a variable-price product has no top-level price at all.
+    symbol = _currency_symbol(source)
+
     price = source.get("price")
     if price:
         currency = source.get("currency") or ""
-        parts.append(f"Price: {price} {currency}".strip())
+        parts.append(f"Price: {symbol}{price} {currency}".strip())
 
     if source.get("categories"):
         parts.append(f"Categories: {source['categories']}")
@@ -256,9 +276,16 @@ def format_product_source(source: dict, title: str) -> str:
                 continue
             attrs = child.get("attributes") or {}
             attr_bits = ", ".join(f"{k}={v}" for k, v in attrs.items()) if attrs else ""
+            # Variations carry a bare number and no currency of their own — the
+            # plugin only sends it on the parent. Left unprefixed these are the
+            # rows a "what sizes do you have" answer is built from, so the model
+            # was inventing a symbol for every line of the price list.
+            child_price = str(child.get("price", "") or "")
+            if child_price:
+                child_price = f"{symbol}{child_price}"
             child_lines.append(
                 f"  - {child.get('sku', '')}  {attr_bits}  "
-                f"{child.get('price', '')}  {child.get('stock_status', '')}".strip()
+                f"{child_price}  {child.get('stock_status', '')}".strip()
             )
         if child_lines:
             parts.append("Variations:\n" + "\n".join(child_lines))
@@ -491,7 +518,11 @@ def build_answer_prompt(
         "detail (conditions, exceptions, steps); don't pad, but never leave out information "
         "the customer would find helpful just to be brief.\n"
         " - Put any concrete number, measurement, timeframe, or money value in **bold** "
-        "(e.g. **30 days**, **£50**, **1.5 kg**, **3-year warranty**).\n"
+        "(e.g. **30 days**, **1.5 kg**, **3-year warranty**).\n"
+        " - **Quote prices in the store's own currency.** Use the exact currency symbol "
+        "that appears against the price in the sources, and never substitute a different "
+        "one. If a price carries no symbol in the sources, give the number and the "
+        "currency code as written rather than guessing a symbol.\n"
         " - Never invent SKUs, prices, dimensions, materials, or policy terms that aren't in "
         "the sources.\n"
         " - If a specific detail genuinely isn't in the sources, say so in one sentence, share "
