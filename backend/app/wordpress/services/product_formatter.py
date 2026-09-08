@@ -654,6 +654,14 @@ def format_product(
             "permalink": product.get("permalink") or "",
             "price": price_val,
             "currency": product.get("currency") or "",
+            # Stored, not just embedded. The symbol was read a few lines up to
+            # build the embedded text and then dropped on the floor, so the
+            # payload the answer prompt actually reads carried the ISO code
+            # alone. With no symbol to echo, the assistant supplied one from
+            # the prompt's own worked example and quoted a US store in pounds.
+            "currency_symbol": html_mod.unescape(
+                str(product.get("currency_symbol") or "")
+            ),
             "regular_price": _to_float(product.get("regular_price")) or price_val,
             "sale_price": _to_float(product.get("sale_price")),
             "on_sale": bool(product.get("on_sale", False)),
