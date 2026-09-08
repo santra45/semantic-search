@@ -12,6 +12,7 @@ touch any identifiers beyond client_id (already anonymous).
 from __future__ import annotations
 
 import ast
+import html
 import json
 import logging
 import re
@@ -2164,7 +2165,8 @@ def _build_answer_prompt(
             "name it and say a sentence about what it covers (use its description "
             "as a guide — paraphrase, don't quote verbatim).\n"
             " - When the matched products show variety, describe that variety as "
-            "a SET: price range (\"from £20 up to around £150\"), common "
+            "a SET: price range (quoted in the store's own currency, exactly "
+            "as the matched products below write it), common "
             "materials / styles / finishes, or notable options (e.g. \"including "
             "both solar-lit and mains-powered choices\"). Pull these details "
             "from the matched products listed below.\n"
@@ -2251,8 +2253,10 @@ def _build_answer_prompt(
             "lists unless the customer explicitly asked.\n"
             " - Bold concrete category names, sub-collection names, product "
             "names, sizes, prices, and quantities (**Solar Fountains**, "
-            "**Tranquillity Sphere**, **45 cm**, **£199**, **3-year "
-            "warranty**).\n"
+            "**Tranquillity Sphere**, **45 cm**, **3-year warranty**).\n"
+            " - Quote every price exactly as the sources write it, copying "
+            "whatever currency symbol or code is attached to it. Never swap "
+            "that symbol for a different one and never convert currencies.\n"
             " - Don't refuse — the merchant has clearly defined this "
             "category; produce an overview from what's given even if the "
             "description is short.\n"
@@ -2302,8 +2306,10 @@ def _build_answer_prompt(
             " - Plain prose. No markdown headings. No bulleted or numbered "
             "lists unless the customer explicitly asked.\n"
             " - Bold concrete brand names, collection names, product names, "
-            "sizes, prices (**Tranquility**, **Stone Water Features**, "
-            "**£199**).\n"
+            "sizes, prices (**Tranquility**, **Stone Water Features**).\n"
+            " - Quote every price exactly as the sources write it, copying "
+            "whatever currency symbol or code is attached to it. Never swap "
+            "that symbol for a different one and never convert currencies.\n"
             " - Don't refuse — produce an overview from what's given even if "
             "the description is short. If the evidence is thin, say what you "
             "know and note the cards below show the actual range.\n"
@@ -2371,7 +2377,10 @@ def _build_answer_prompt(
             "lists unless the customer explicitly asked.\n"
             " - Bold concrete facts: materials, dimensions, prices, "
             "timeframes, warranty terms (**600D Oxford cloth**, **3-year "
-            "warranty**, **30 days**, **£199**).\n"
+            "warranty**, **30 days**).\n"
+            " - Quote every price exactly as the sources write it, copying "
+            "whatever currency symbol or code is attached to it. Never swap "
+            "that symbol for a different one and never convert currencies.\n"
             " - When the answer is yes/no, lead with \"Yes\" / \"No\" / "
             "\"Mostly yes — \" / \"It depends — \" so the customer gets "
             "the conclusion before the explanation.\n"
@@ -2766,6 +2775,40 @@ def _format_category_source(s: dict, title: str) -> str:
     return "\n".join(parts)
 
 
+def _source_currency_symbol(s: dict) -> str:
+    """The store's currency symbol, ready to prefix a bare price.
+
+    Both source renderers below used to emit the ISO code alone ("Price:
+    139.99 USD"). An ISO code is not a symbol, so the model picked one itself
+    — and every worked example in these prompts quoted sterling, so it picked
+    £. A Euro store's assistant quoted euros as pounds.
+
+    Arrives HTML-escaped from Magento (`&#36;`, `&euro;`), hence unescape.
+    Empty until the store re-syncs: currency_symbol was only added to the
+    stored payload alongside this change, so older documents don't carry it
+    and correctly fall back to the bare code.
+    """
+    return html.unescape(str(s.get("currency_symbol") or ""))
+
+
+def _format_price_line(s: dict) -> Optional[str]:
+    """Symbol XOR code, never both.
+
+    Rendering "Price: $139.99 USD" leaves two valid ways to quote it and the
+    model picks the code, so shoppers get "139.99 USD" where the page says
+    $139.99. The ISO code earns nothing here: the assistant answers for one
+    store in one currency and never has to tell CAD from USD.
+    """
+    price = s.get("price")
+    if not price:
+        return None
+    symbol = _source_currency_symbol(s)
+    if symbol:
+        return f"Price: {symbol}{price}"
+    currency = s.get("currency") or ""
+    return f"Price: {price} {currency}".strip()
+
+
 def _format_product_source_compact(s: dict, title: str) -> str:
     """Compact product source for category_info supporting context.
 
@@ -2789,10 +2832,9 @@ def _format_product_source_compact(s: dict, title: str) -> str:
     if sku:
         parts.append(f"SKU: {sku}")
 
-    price = s.get("price")
-    if price:
-        currency = s.get("currency") or ""
-        parts.append(f"Price: {price} {currency}".strip())
+    price_line = _format_price_line(s)
+    if price_line:
+        parts.append(price_line)
 
     # Merchant-authored guidance still comes through even in compact mode —
     # it's authoritative store notes, capped tighter than the full renderer.
@@ -2919,10 +2961,9 @@ def _format_product_source(s: dict, title: str) -> str:
     if s.get("stock_status"):
         parts.append(f"Stock: {s.get('stock_status')}")
 
-    price = s.get("price")
-    if price:
-        currency = s.get("currency") or ""
-        parts.append(f"Price: {price} {currency}".strip())
+    price_line = _format_price_line(s)
+    if price_line:
+        parts.append(price_line)
 
     categories = s.get("categories")
     if categories:
@@ -2981,6 +3022,9 @@ def _format_product_source(s: dict, title: str) -> str:
     children = s.get("children") or []
     if isinstance(children, list) and children:
         # Show up to 20 child SKUs with their attributes and stock.
+        # Children carry a bare number and no currency of their own — only the
+        # parent does — so take the symbol from the parent source once.
+        child_symbol = _source_currency_symbol(s)
         child_lines = []
         for ch in children[:20]:
             if not isinstance(ch, dict):
@@ -2988,10 +3032,23 @@ def _format_product_source(s: dict, title: str) -> str:
             attrs = ch.get("attributes") or {}
             attr_bits = ", ".join(f"{k}={v}" for k, v in attrs.items()) if attrs else ""
             stock = ch.get("stock_status") or ""
-            price_c = ch.get("price") or ""
-            child_lines.append(
-                f"  - {ch.get('sku', '')}  {attr_bits}  {price_c}  {stock}".strip()
-            )
+            price_c = str(ch.get("price") or "")
+            if price_c:
+                price_c = f"{child_symbol}{price_c}"
+            # Label the columns. Unlabelled, this row is four bare tokens —
+            # "SKU-1KG  size=1kg  139.99  instock" — and a price with no symbol
+            # in front of it has nothing marking where it ends, so the model
+            # runs the next column onto it and quotes a price of "139.99
+            # instock". Costs a few tokens; removes the ambiguity whether or
+            # not the store has re-synced a currency symbol yet.
+            bits = [f"  - {ch.get('sku', '')}"]
+            if attr_bits:
+                bits.append(attr_bits)
+            if price_c:
+                bits.append(f"price: {price_c}")
+            if stock:
+                bits.append(f"stock: {stock}")
+            child_lines.append("  ".join(bits).rstrip())
         if child_lines:
             parts.append("Child SKUs:\n" + "\n".join(child_lines))
 

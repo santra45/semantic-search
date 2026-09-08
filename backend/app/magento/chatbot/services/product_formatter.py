@@ -571,6 +571,14 @@ def format_product(
             "permalink": product.get("permalink") or "",
             "price": price_val,
             "currency": product.get("currency") or "",
+            # Stored, not just embedded. The symbol was read a few lines up to
+            # build the embedded text and then dropped, so the payload every
+            # downstream reader actually sees carried the ISO code alone —
+            # including _CARD_FIELDS, which lists currency_symbol for the
+            # storefront product card and could never have received one.
+            "currency_symbol": html_mod.unescape(
+                str(product.get("currency_symbol") or "")
+            ),
             "regular_price": float(product.get("regular_price") or price_val or 0),
             "sale_price": float(product.get("sale_price") or 0),
             "on_sale": bool(product.get("on_sale", False)),
