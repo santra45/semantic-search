@@ -231,8 +231,17 @@ def format_product_source(source: dict, title: str) -> str:
 
     price = source.get("price")
     if price:
-        currency = source.get("currency") or ""
-        parts.append(f"Price: {symbol}{price} {currency}".strip())
+        # Symbol XOR code, never both. Rendering "Price: $139.99 USD" left the
+        # model two valid ways to quote it and it picked the code — shoppers got
+        # "139.99 USD", which reads like a bank statement rather than a price
+        # tag. The ISO code earns nothing here: the assistant answers for one
+        # store in one currency, so it never needs to disambiguate CAD from USD,
+        # it only needs to echo what the shopper already sees on the page.
+        if symbol:
+            parts.append(f"Price: {symbol}{price}")
+        else:
+            currency = source.get("currency") or ""
+            parts.append(f"Price: {price} {currency}".strip())
 
     if source.get("categories"):
         parts.append(f"Categories: {source['categories']}")
@@ -519,10 +528,10 @@ def build_answer_prompt(
         "the customer would find helpful just to be brief.\n"
         " - Put any concrete number, measurement, timeframe, or money value in **bold** "
         "(e.g. **30 days**, **1.5 kg**, **3-year warranty**).\n"
-        " - **Quote prices in the store's own currency.** Use the exact currency symbol "
-        "that appears against the price in the sources, and never substitute a different "
-        "one. If a price carries no symbol in the sources, give the number and the "
-        "currency code as written rather than guessing a symbol.\n"
+        " - **Quote every price exactly as the sources write it.** Copy the price across "
+        "character for character, including whatever currency symbol or code is attached "
+        "to it. Never swap that symbol for a different one, never convert between "
+        "currencies, and never attach a symbol to a price the sources left bare.\n"
         " - Never invent SKUs, prices, dimensions, materials, or policy terms that aren't in "
         "the sources.\n"
         " - If a specific detail genuinely isn't in the sources, say so in one sentence, share "
