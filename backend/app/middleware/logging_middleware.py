@@ -37,6 +37,7 @@ SKIP_PATHS: tuple[str, ...] = (
     "/api/health",        # liveness probe spam
     "/static/",           # static file noise
     "/favicon.ico",
+    "/api/magento/analytics/",
 )
 
 # MAX_BODY_CHARS = 4000

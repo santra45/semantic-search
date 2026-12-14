@@ -35,7 +35,7 @@ fastembed>=0.3,<0.4
 google-genai==1.73.1
 openai
 groq
-anthropic
+anthropic==0.125.0
 tiktoken
 
 # LangChain / LangGraph multi-agent

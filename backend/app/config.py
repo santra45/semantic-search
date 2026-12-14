@@ -4,6 +4,8 @@ from dotenv import load_dotenv
 load_dotenv()
 
 GEMINI_API_KEY  = os.getenv("GEMINI_API_KEY")
+ANALYTICS_ANTHROPIC_API_KEY = os.getenv("ANALYTICS_ANTHROPIC_API_KEY", "").strip()
+ANALYTICS_MODEL = os.getenv("ANALYTICS_MODEL", "").strip() or "claude-opus-5-5"
 QDRANT_HOST     = os.getenv("QDRANT_HOST", "localhost")
 QDRANT_PORT     = int(os.getenv("QDRANT_PORT", 6333))
 # QDRANT_COLL removed — each client now has its own collection: products_{client_id}

@@ -134,6 +134,18 @@ app.include_router(magento_chatbot_agent.router, prefix="/api")
 app.include_router(wordpress_productqa_retrieve.router, prefix="/api")
 app.include_router(wordpress_productqa_sync.router, prefix="/api")
 
+try:
+    from backend.app.analytics import router as analytics_router
+
+    app.include_router(analytics_router.router, prefix="/api")
+except Exception as _analytics_exc:
+    import logging
+
+    logging.getLogger(__name__).error(
+        "analytics routes NOT mounted (%s: %s); /api/analytics/* will 404 until this is fixed.",
+        type(_analytics_exc).__name__, _analytics_exc,
+    )
+
 # ── Structured licence refusals (ADMIN_CONSOLE_PLAN.md §8.1) ────────────────
 #
 # LicenceDenied is an HTTPException subclass, so without this handler FastAPI's

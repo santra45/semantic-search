@@ -109,6 +109,21 @@ PRODUCTS: dict[str, dict] = {
         "module_name": "Czargroup_AISearch",
         "indexes_catalogue": True,
     },
+    "magento_analytics": {
+        "code": "magento_analytics",
+        "key_segment": "mana",
+        "platform": "magento",
+        "name": "AI Analytics",
+        "tagline": "Store analytics that reviews your shop every night.",
+        "description": (
+            "Links the day's findings into one diagnosis, explains each with its "
+            "evidence and spots products that replaced older ones, while every "
+            "figure still comes from the store's own data."
+        ),
+        "artifact": "czargroup/module-ai-analytics",
+        "module_name": "Czargroup_AiAnalytics",
+        "indexes_catalogue": False,
+    },
     "woo_product_qa": {
         "code": "woo_product_qa",
         "key_segment": "wpqa",
