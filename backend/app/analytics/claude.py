@@ -1,4 +1,5 @@
 import json
+import logging
 from dataclasses import dataclass, field
 from decimal import Decimal
 from typing import Any, Optional
@@ -6,7 +7,28 @@ from typing import Any, Optional
 import anthropic
 
 from backend.app import config
-from backend.app.analytics.kinds import JobKind
+from backend.app.analytics.kinds import FACT_SHEET_MARK, JobKind
+
+SDK_LOGGERS = ("anthropic", "anthropic._base_client")
+
+
+class DropFactSheets(logging.Filter):
+    def filter(self, record: logging.LogRecord) -> bool:
+        try:
+            message = record.getMessage()
+        except Exception:
+            return False
+        return FACT_SHEET_MARK not in message
+
+
+def guard_sdk_logs() -> None:
+    for name in SDK_LOGGERS:
+        logger = logging.getLogger(name)
+        if not any(isinstance(existing, DropFactSheets) for existing in logger.filters):
+            logger.addFilter(DropFactSheets())
+
+
+guard_sdk_logs()
 
 FALLBACK_BETA = "server-side-fallback-2026-07-01"
 REQUEST_TIMEOUT_SECONDS = 300.0

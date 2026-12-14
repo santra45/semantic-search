@@ -49,3 +49,64 @@ def test_fact_sheet_message_is_stable_json():
 def test_check_schema_is_strict():
     assert kinds.CHECK.schema["additionalProperties"] is False
     assert set(kinds.CHECK.schema["required"]) == set(kinds.CHECK.schema["properties"])
+
+
+REVIEW_PAYLOAD = {
+    "store": {"currency": "GBP"},
+    "cards": [{"id": "c1", "template": {"title": "{c1.n1} orders"}}],
+    "context": {"totals": []},
+    "facts": {"c1.n1": "28"},
+}
+ITEM = {
+    "kind": "reason",
+    "section": "today",
+    "target": "c1",
+    "text": "Check {c1.n1}.",
+    "evidence": ["c1.n1"],
+    "members": [],
+    "move": 0,
+    "certainty": "likely",
+}
+
+
+def test_review_kind_is_registered_with_a_strict_schema():
+    review = kinds.get_kind("review")
+    assert review is kinds.REVIEW
+    assert review.effort == "high"
+    item_schema = review.schema["properties"]["items"]["items"]
+    assert item_schema["additionalProperties"] is False
+    assert set(item_schema["required"]) == set(item_schema["properties"]) == set(kinds.REVIEW_ITEM_FIELDS)
+    assert "Never write a digit" in review.system
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        {**REVIEW_PAYLOAD, "cards": "x"},
+        {**REVIEW_PAYLOAD, "cards": [{"id": f"c{i}", "template": {}} for i in range(kinds.MAX_REVIEW_CARDS + 1)]},
+        {**REVIEW_PAYLOAD, "facts": []},
+        {**REVIEW_PAYLOAD, "context": []},
+        {**REVIEW_PAYLOAD, "cards": [{"id": "c1"}]},
+    ],
+)
+def test_review_payload_rejects_bad_sheets(payload):
+    with pytest.raises(ValueError):
+        kinds.REVIEW.validate_payload(payload)
+
+
+def test_review_payload_accepts_a_sheet():
+    kinds.REVIEW.validate_payload(REVIEW_PAYLOAD)
+
+
+def test_review_result_checks_the_shape_only():
+    kinds.REVIEW.validate_result(REVIEW_PAYLOAD, {"items": [ITEM], "no_change_reason": ""})
+    kinds.REVIEW.validate_result(REVIEW_PAYLOAD, {"items": [], "no_change_reason": "Nothing links today."})
+    for bad in (
+        {"items": "x", "no_change_reason": ""},
+        {"items": [ITEM], "no_change_reason": None},
+        {"items": [{**ITEM, "extra": 1}], "no_change_reason": ""},
+        {"items": [{k: v for k, v in ITEM.items() if k != "move"}], "no_change_reason": ""},
+        {"items": [ITEM] * (kinds.MAX_REVIEW_ITEMS + 1), "no_change_reason": ""},
+    ):
+        with pytest.raises(ValueError):
+            kinds.REVIEW.validate_result(REVIEW_PAYLOAD, bad)

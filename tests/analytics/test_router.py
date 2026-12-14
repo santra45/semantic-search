@@ -100,7 +100,7 @@ def test_submit_needs_a_licence(env):
 @pytest.mark.parametrize(
     "request_body, status",
     [
-        (body(kind="review"), 400),
+        (body(kind="rewrite"), 400),
         (body(key="another licence"), 422),
         ({"kind": "check", "payload_encrypted": "not base64 !!"}, 422),
         (body(payload="not json"), 422),

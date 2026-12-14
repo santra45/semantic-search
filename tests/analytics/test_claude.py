@@ -107,3 +107,18 @@ def test_missing_key_is_not_configured(monkeypatch):
     monkeypatch.setattr(config, "ANALYTICS_ANTHROPIC_API_KEY", "")
     assert not claude.is_configured()
     assert claude.run(kinds.CHECK, PAYLOAD).error == "not_configured"
+
+
+def test_fact_sheets_never_reach_the_sdk_debug_log(caplog):
+    import logging
+
+    claude.guard_sdk_logs()
+    claude.guard_sdk_logs()
+    sdk = logging.getLogger("anthropic._base_client")
+    assert sum(isinstance(f, claude.DropFactSheets) for f in sdk.filters) == 1
+    with caplog.at_level(logging.DEBUG):
+        sdk.debug("Request options: %s", {"json_data": {"messages": [{"content": kinds.fact_sheet_message(PAYLOAD)}]}})
+        sdk.debug("Request options: %s", {"json_data": {"messages": [{"content": "a chatbot question"}]}})
+    messages = [record.getMessage() for record in caplog.records]
+    assert not any(kinds.FACT_SHEET_MARK in message for message in messages)
+    assert any("a chatbot question" in message for message in messages)
