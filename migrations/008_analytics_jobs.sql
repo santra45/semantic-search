@@ -9,7 +9,6 @@ CREATE TABLE IF NOT EXISTS `analytics_jobs` (
   `kind`            VARCHAR(32)   COLLATE utf8mb4_general_ci NOT NULL,
   `prompt_version`  VARCHAR(32)   COLLATE utf8mb4_general_ci NOT NULL,
   `status`          VARCHAR(16)   COLLATE utf8mb4_general_ci NOT NULL,
-  `payload`         MEDIUMTEXT    COLLATE utf8mb4_general_ci,
   `result`          MEDIUMTEXT    COLLATE utf8mb4_general_ci,
   `error`           VARCHAR(32)   COLLATE utf8mb4_general_ci DEFAULT NULL,
   `error_detail`    VARCHAR(255)  COLLATE utf8mb4_general_ci DEFAULT NULL,

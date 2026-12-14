@@ -5,19 +5,20 @@ from fastapi import APIRouter, BackgroundTasks, Depends, Header, HTTPException, 
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
-from backend.app.analytics import claude, jobs, kinds, worker
+from backend.app.analytics import claude, jobs, kinds, sealed, worker
 from backend.app.services.database import get_db
 from backend.app.services.request_auth import authorize_request
 
 PRODUCT_CODE = "magento_analytics"
 MAX_PAYLOAD_BYTES = 2_000_000
+MAX_SEALED_CHARS = 2_800_000
 
 router = APIRouter(prefix="/magento/analytics", tags=["analytics"])
 
 
 class JobRequest(BaseModel):
     kind: str
-    payload: dict
+    payload_encrypted: str
     license_key: Optional[str] = None
 
 
@@ -36,6 +37,23 @@ def _iso(value: Any) -> Optional[str]:
     return value.isoformat() + "Z" if value is not None else None
 
 
+def _open_payload(blob: str, license_key: str) -> dict:
+    if len(blob) > MAX_SEALED_CHARS:
+        raise HTTPException(status_code=413, detail="The fact sheet is too large.")
+    plaintext = sealed.open_sealed(blob, license_key)
+    if plaintext is None:
+        raise HTTPException(status_code=422, detail="The fact sheet could not be decrypted with this licence key.")
+    if len(plaintext.encode("utf-8")) > MAX_PAYLOAD_BYTES:
+        raise HTTPException(status_code=413, detail="The fact sheet is too large.")
+    try:
+        payload = json.loads(plaintext)
+    except json.JSONDecodeError:
+        raise HTTPException(status_code=422, detail="The fact sheet is not valid JSON.")
+    if not isinstance(payload, dict):
+        raise HTTPException(status_code=422, detail="The fact sheet must be a JSON object.")
+    return payload
+
+
 def _job_view(job: dict) -> dict:
     view = {
         "job_id": job["job_id"],
@@ -52,7 +70,7 @@ def _job_view(job: dict) -> dict:
         "finished_at": _iso(job["finished_at"]),
     }
     if job["status"] == jobs.STATUS_DONE and job["result"]:
-        view["result"] = json.loads(job["result"])
+        view["result_encrypted"] = job["result"]
     if job["status"] == jobs.STATUS_FAILED:
         view["error"] = job["error"]
         view["error_detail"] = job["error_detail"]
@@ -69,20 +87,19 @@ def submit_job(
     db: Session = Depends(get_db),
 ) -> dict:
     license_data = _authorize(request, db, authorization, x_api_key, req.license_key)
+    license_key = str(license_data.get("license_key") or "")
 
     kind = kinds.get_kind(req.kind)
     if kind is None:
         raise HTTPException(status_code=400, detail=f"Unknown job kind: {req.kind[:40]}")
     if not claude.is_configured():
         raise HTTPException(status_code=503, detail="AI analytics is not configured on this server.")
+
+    payload = _open_payload(req.payload_encrypted, license_key)
     try:
-        kind.validate_payload(req.payload)
+        kind.validate_payload(payload)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc))
-
-    payload_json = json.dumps(req.payload, ensure_ascii=False, separators=(",", ":"))
-    if len(payload_json.encode("utf-8")) > MAX_PAYLOAD_BYTES:
-        raise HTTPException(status_code=413, detail="The fact sheet is too large.")
 
     jobs.expire_stale(db)
     jobs.purge(db)
@@ -91,8 +108,8 @@ def submit_job(
     if open_jobs >= jobs.MAX_OPEN_JOBS or today >= jobs.MAX_JOBS_PER_DAY:
         raise HTTPException(status_code=429, detail="Too many analytics jobs for this store right now.")
 
-    job_id = jobs.create(db, tenant, kind.code, kind.prompt_version, payload_json)
-    background.add_task(worker.process, job_id)
+    job_id = jobs.create(db, tenant, kind.code, kind.prompt_version)
+    background.add_task(worker.process, job_id, payload, license_key)
     return {"job_id": job_id, "status": jobs.STATUS_QUEUED}
 
 

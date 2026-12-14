@@ -2,7 +2,7 @@ import json
 import logging
 from typing import Callable, Optional
 
-from backend.app.analytics import claude, jobs, kinds
+from backend.app.analytics import claude, jobs, kinds, sealed
 from backend.app.services import usage_service
 from backend.app.services.database import SessionLocal
 
@@ -31,7 +31,13 @@ def _record_usage(job: dict, outcome: claude.Outcome) -> None:
     )
 
 
-def process(job_id: str, session_factory: Callable = SessionLocal, client: Optional[object] = None) -> None:
+def process(
+    job_id: str,
+    payload: dict,
+    license_key: str,
+    session_factory: Callable = SessionLocal,
+    client: Optional[object] = None,
+) -> None:
     db = session_factory()
     try:
         job = jobs.claim(db, job_id)
@@ -40,11 +46,6 @@ def process(job_id: str, session_factory: Callable = SessionLocal, client: Optio
         kind = kinds.get_kind(job["kind"])
         if kind is None:
             jobs.fail(db, job_id, "unknown_kind")
-            return
-        try:
-            payload = json.loads(job["payload"] or "{}")
-        except json.JSONDecodeError:
-            jobs.fail(db, job_id, "bad_payload")
             return
 
         outcome = claude.run(kind, payload, client=client)
@@ -64,15 +65,8 @@ def process(job_id: str, session_factory: Callable = SessionLocal, client: Optio
             jobs.fail(db, job_id, outcome.error, outcome.detail, outcome.model, outcome.input_tokens, outcome.output_tokens, cost)
             return
 
-        jobs.finish(
-            db,
-            job_id,
-            json.dumps(outcome.data, ensure_ascii=False, separators=(",", ":")),
-            outcome.model,
-            outcome.input_tokens,
-            outcome.output_tokens,
-            cost,
-        )
+        result = sealed.seal(json.dumps(outcome.data, ensure_ascii=False, separators=(",", ":")), license_key)
+        jobs.finish(db, job_id, result, outcome.model, outcome.input_tokens, outcome.output_tokens, cost)
         logger.info("analytics: job %s (%s) done on %s, %s+%s tokens, cost %s", job_id, job["kind"], outcome.model, outcome.input_tokens, outcome.output_tokens, cost)
     except Exception as exc:
         logger.error("analytics: job %s crashed: %s", job_id, type(exc).__name__)

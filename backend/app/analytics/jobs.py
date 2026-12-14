@@ -34,13 +34,13 @@ def is_tenant_complete(tenant: dict) -> bool:
     return all(tenant.get(name) for name in TENANT_FIELDS)
 
 
-def create(db: Session, tenant: dict, kind: str, prompt_version: str, payload_json: str) -> str:
+def create(db: Session, tenant: dict, kind: str, prompt_version: str) -> str:
     job_id = str(uuid.uuid4())
     db.execute(
         text(
             "INSERT INTO analytics_jobs (job_id, client_id, site_id, subscription_id, product_code, platform, "
-            "key_owner, kind, prompt_version, status, payload, created_at) VALUES (:job_id, :client_id, :site_id, "
-            ":subscription_id, :product_code, :platform, :key_owner, :kind, :prompt_version, :status, :payload, :now)"
+            "key_owner, kind, prompt_version, status, created_at) VALUES (:job_id, :client_id, :site_id, "
+            ":subscription_id, :product_code, :platform, :key_owner, :kind, :prompt_version, :status, :now)"
         ),
         {
             **tenant,
@@ -48,7 +48,6 @@ def create(db: Session, tenant: dict, kind: str, prompt_version: str, payload_js
             "kind": kind,
             "prompt_version": prompt_version,
             "status": STATUS_QUEUED,
-            "payload": payload_json,
             "now": utcnow(),
         },
     )
@@ -71,7 +70,7 @@ def expire_stale(db: Session) -> int:
     cutoff = utcnow() - timedelta(minutes=STALE_MINUTES)
     result = db.execute(
         text(
-            "UPDATE analytics_jobs SET status = 'failed', error = 'interrupted', payload = NULL, finished_at = :now "
+            "UPDATE analytics_jobs SET status = 'failed', error = 'interrupted', finished_at = :now "
             "WHERE (status = 'queued' AND created_at < :cutoff) OR (status = 'running' AND started_at < :cutoff)"
         ),
         {"now": utcnow(), "cutoff": cutoff},
@@ -103,7 +102,7 @@ def claim(db: Session, job_id: str) -> Optional[dict]:
         return None
     row = db.execute(
         text(
-            "SELECT job_id, kind, payload, client_id, site_id, subscription_id, product_code, platform, key_owner "
+            "SELECT job_id, kind, client_id, site_id, subscription_id, product_code, platform, key_owner "
             "FROM analytics_jobs WHERE job_id = :job_id"
         ),
         {"job_id": job_id},
@@ -115,14 +114,14 @@ def _usage_values(model: Optional[str], input_tokens: int, output_tokens: int, c
     return {"model": model, "input_tokens": input_tokens, "output_tokens": output_tokens, "cost": cost}
 
 
-def finish(db: Session, job_id: str, result_json: str, model: str, input_tokens: int, output_tokens: int, cost: Decimal) -> None:
+def finish(db: Session, job_id: str, sealed_result: str, model: str, input_tokens: int, output_tokens: int, cost: Decimal) -> None:
     db.execute(
         text(
-            "UPDATE analytics_jobs SET status = 'done', result = :result, payload = NULL, model = :model, "
+            "UPDATE analytics_jobs SET status = 'done', result = :result, model = :model, "
             "input_tokens = :input_tokens, output_tokens = :output_tokens, cost = :cost, finished_at = :now "
             "WHERE job_id = :job_id"
         ),
-        {"job_id": job_id, "result": result_json, "now": utcnow(), **_usage_values(model, input_tokens, output_tokens, cost)},
+        {"job_id": job_id, "result": sealed_result, "now": utcnow(), **_usage_values(model, input_tokens, output_tokens, cost)},
     )
     db.commit()
 
@@ -139,7 +138,7 @@ def fail(
 ) -> None:
     db.execute(
         text(
-            "UPDATE analytics_jobs SET status = 'failed', error = :error, error_detail = :detail, payload = NULL, "
+            "UPDATE analytics_jobs SET status = 'failed', error = :error, error_detail = :detail, "
             "model = :model, input_tokens = :input_tokens, output_tokens = :output_tokens, cost = :cost, "
             "finished_at = :now WHERE job_id = :job_id"
         ),
