@@ -121,3 +121,75 @@ def test_review_result_checks_the_shape_only():
     ):
         with pytest.raises(ValueError):
             kinds.REVIEW.validate_result(REVIEW_PAYLOAD, bad)
+
+
+CATALOG_PAYLOAD = {
+    "store": {"today": "2026-10-12"},
+    "products": [
+        {
+            "id": "p1",
+            "name": "Camera B",
+            "candidates": [{"id": "p1a", "name": "Camera A"}, {"id": "p1b", "name": "Camera A kit"}],
+        },
+        {"id": "p2", "name": "Lamp", "candidates": [{"id": "p2a", "name": "Old lamp"}]},
+    ],
+}
+JUDGEMENT = {
+    "product": "p1",
+    "candidate": "p1a",
+    "verdict": "replaced_by",
+    "certainty": "likely",
+    "reason": "{p1.name} took over from {p1a.name}.",
+}
+
+
+def test_catalog_kind_is_registered_with_a_strict_schema():
+    catalog = kinds.get_kind("catalog")
+    assert catalog is kinds.CATALOG
+    assert catalog.effort == "medium"
+    item_schema = catalog.schema["properties"]["judgements"]["items"]
+    assert item_schema["additionalProperties"] is False
+    assert set(item_schema["required"]) == set(item_schema["properties"]) == set(kinds.CATALOG_FIELDS)
+    assert item_schema["properties"]["verdict"]["enum"] == list(kinds.CATALOG_VERDICTS)
+    for verdict in kinds.CATALOG_VERDICTS:
+        assert f"- {verdict}:" in catalog.system
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        {},
+        {"products": []},
+        {"products": [{"id": "p1", "name": "A"}]},
+        {"products": [{"id": "p1", "name": "A", "candidates": []}]},
+        {"products": [{"id": "p1", "name": "", "candidates": [{"id": "p1a", "name": "B"}]}]},
+        {"products": [{"id": "p1", "name": "A", "candidates": [{"id": "p1", "name": "B"}]}]},
+        {"products": [{"id": "p1", "name": "A", "candidates": [{"id": f"c{i}", "name": "B"} for i in range(kinds.MAX_CATALOG_CANDIDATES + 1)]}]},
+        {"products": [{"id": f"p{i}", "name": "A", "candidates": [{"id": f"p{i}a", "name": "B"}]} for i in range(kinds.MAX_CATALOG_PRODUCTS + 1)]},
+    ],
+)
+def test_catalog_payload_rejects_bad_fact_sheets(payload):
+    with pytest.raises(ValueError):
+        kinds.CATALOG.validate_payload(payload)
+
+
+def test_catalog_payload_and_result_are_accepted():
+    kinds.CATALOG.validate_payload(CATALOG_PAYLOAD)
+    kinds.CATALOG.validate_result(CATALOG_PAYLOAD, {"judgements": [JUDGEMENT]})
+    assert kinds.catalog_pairs(CATALOG_PAYLOAD) == {("p1", "p1a"), ("p1", "p1b"), ("p2", "p2a")}
+
+
+@pytest.mark.parametrize(
+    "result",
+    [
+        {},
+        {"judgements": "x"},
+        {"judgements": []},
+        {"judgements": [{**JUDGEMENT, "extra": 1}]},
+        {"judgements": [{**JUDGEMENT, "candidate": "p2a"}]},
+        {"judgements": [JUDGEMENT] * 7},
+    ],
+)
+def test_catalog_result_needs_known_pairs_and_exact_fields(result):
+    with pytest.raises(ValueError):
+        kinds.CATALOG.validate_result(CATALOG_PAYLOAD, result)
