@@ -19,6 +19,7 @@ Traditional keyword search fails when customers search *"affordable running shoe
 - 🔐 **JWT Auth** — License key authentication with per-domain validation
 - 📊 **Usage Analytics** — Per-client quota tracking and dashboard
 - 🧠 **Redis Caching** — Reduces latency for repeated or similar queries
+- **AI Analytics for Magento** — Background Claude jobs for the `Czargroup_AiAnalytics` module (see [AI Analytics](#ai-analytics-for-magento))
 
 ---
 
@@ -87,6 +88,10 @@ QDRANT_COLLECTION=products   # Name of your Qdrant collection
 
 # ── AI / Embeddings ──────────────────────────────────
 GEMINI_API_KEY=your_gemini_api_key   # Get from console.cloud.google.com
+
+# ── AI Analytics (Claude) ─────────────────────────────
+ANALYTICS_ANTHROPIC_API_KEY=          # Own Anthropic workspace; empty turns the routes off (503)
+ANALYTICS_MODEL=claude-opus-5-5
 
 # ── Authentication ────────────────────────────────────
 JWT_SECRET=your_super_secret_jwt_key  # Use a strong random string (32+ chars)
@@ -163,6 +168,78 @@ All endpoints require `Authorization: Bearer <your_license_key>` unless noted.
 
 ---
 
+### AI Analytics
+
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| `POST` | `/api/magento/analytics/jobs` | Start a Claude job; answers `202` with a job ID |
+| `GET`  | `/api/magento/analytics/jobs/{job_id}` | Job status, usage, and the sealed answer when done |
+| `POST` | `/api/magento/analytics/jobs/{job_id}/collected` | Confirm the answer is stored; deletes our copy |
+
+---
+
+## AI Analytics for Magento
+
+The Magento module `Czargroup_AiAnalytics` does its own statistics on the merchant's server and uses this backend only to ask Claude. Three routes in `backend/app/analytics/` start a job, report on it and delete its answer. The full design is in the module repository, `docs/ARCHITECTURE.md` sections 5 to 8 and `docs/AI_CORE_PLAN.md`.
+
+### How a job runs
+
+1. The module posts `{"kind": ..., "payload_encrypted": ...}` with its licence key as the bearer token. The key must be valid for the store's domain and for the product `magento_analytics`.
+2. The fact sheet is opened in memory and checked. It is never stored and never logged.
+3. A background task in the same process calls Claude once, with that kind's instructions and a strict answer schema.
+4. The answer is sealed with the store's licence key and kept until the module collects it, at most 7 days.
+5. Tokens and cost are saved with the job, and in the usage table as not billable.
+
+Sealing is AES-256-CBC with `SHA256(licence key)` as the key and `base64(iv + ciphertext)` as the layout (`sealed.py`).
+
+### Job kinds
+
+| Kind | What Claude does | Prompt | Effort | Max output tokens |
+|------|------------------|--------|--------|-------------------|
+| `check` | Counts the facts it received; a connection test | `check-1` | low | 4,096 |
+| `review` | Reviews the day's cards and page figures: reasons, groups, moves, lead lines | `review-4` | high | 21,000 |
+| `catalog` | Judges whether a new listing replaced an older one | `catalog-1` | medium | 21,000 |
+
+Kinds live in `kinds.py`. When a kind's instructions or schema change, raise its `prompt_version` in the same commit: the module stores it with every job.
+
+This backend checks only the shape of an answer. Figures, evidence and targets are checked by the module, which has the store's data.
+
+### Limits
+
+| Limit | Value |
+|-------|-------|
+| Open jobs per store | 3 |
+| Jobs per store in 24 hours | 50 |
+| Fact sheet | 2 MB |
+| One Claude request | 5 minutes, 2 retries |
+| A job that does not finish | `interrupted` after 20 minutes |
+| Job rows | 90 days |
+
+Over a limit the routes answer `429`. A restart ends the running job; the module tries again later.
+
+### Setting it up on a server
+
+1. Set `ANALYTICS_ANTHROPIC_API_KEY` (and `ANALYTICS_MODEL` if needed) in `.env`.
+2. Apply `migrations/008_analytics_jobs.sql`.
+3. Add the `magento_analytics` row to the `products` table. `scripts/migrate_v2_schema.py` seeds it from `catalog.py` together with other changes; by default it only prints what it would do, so read that first.
+4. Install the pinned `anthropic==0.125.0` from `requirements.txt`. The chatbot's `langchain-anthropic` blocks 1.x and later.
+5. Restart the API and issue a licence for `magento_analytics` to the store.
+6. On the store, run `bin/magento aianalytics:ai --run-now --wait`.
+
+### Logs
+
+`logs/api.log` skips these routes. The Anthropic SDK writes whole requests at DEBUG level, so `claude.py` filters its loggers and drops any record that holds a fact sheet. Keep that filter when changing the log setup, and keep the marker text in every kind's message, because the filter looks for it.
+
+### Tests
+
+```bash
+docker exec -w /app semantic_api python -m pytest tests/analytics -p no:cacheprovider -o addopts="" -q
+```
+
+They mock Claude and need no key.
+
+---
+
 ## Rate Limits
 
 | Plan | Monthly Searches |
@@ -179,10 +256,12 @@ All endpoints require `Authorization: Bearer <your_license_key>` unless noted.
 semantic-search/
 ├── backend/
 │   └── app/
+│       ├── analytics/        # Claude jobs for the Magento AI Analytics module
 │       ├── routers/          # API route handlers
 │       ├── services/         # Business logic (search, embedding, sync)
 │       ├── config.py         # Settings and env loading
 │       └── main.py           # FastAPI app entry point
+├── migrations/               # Numbered SQL files
 ├── scripts/                  # One-off and maintenance scripts
 ├── tests/                    # Test suite (mirrors backend/ structure)
 ├── .github/
