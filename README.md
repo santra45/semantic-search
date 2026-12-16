@@ -199,7 +199,7 @@ Sealing is AES-256-CBC with `SHA256(licence key)` as the key and `base64(iv + ci
 | `check` | Counts the facts it received; a connection test | `check-1` | low | 4,096 |
 | `review` | Reviews the day's cards and page figures: reasons, groups, moves, lead lines | `review-4` | high | 21,000 |
 | `catalog` | Judges whether a new listing replaced an older one | `catalog-1` | medium | 21,000 |
-| `festival` | Decides what goes on the Do and Don't lists for one sales event | `festival-2` | high | 21,000 |
+| `festival` | Decides what goes on the Do and Don't lists for one sales event | `festival-3` | high | 21,000 |
 
 Kinds live in `kinds.py`. When a kind's instructions or schema change, raise its `prompt_version` in the same commit: the module stores it with every job.
 
