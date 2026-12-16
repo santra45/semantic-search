@@ -393,7 +393,7 @@ def _validate_festival_result(payload: dict, result: dict) -> None:
 
 FESTIVAL = JobKind(
     code="festival",
-    prompt_version="festival-3",
+    prompt_version="festival-4",
     effort="high",
     max_tokens=21000,
     system=(
@@ -427,8 +427,10 @@ FESTIVAL = JobKind(
         "around this event; finding: named by a finding only), its categories and its facts. orders_last, "
         "orders_year_before and orders_two_years_before are its orders around the last three events, units_last and "
         "biggest_order_last belong to the last one, orders_recent covers the last twelve weeks, below_usual_price is how "
-        "many of its event orders were sold under the usual price, expected is a rough forecast for this event, and "
-        "season_units is what it usually sells in its season.\n\n"
+        "many of its event orders were sold under the usual price, expected is a rough forecast for this event, owed is "
+        "what customers have ordered and are still waiting for, season names its best months and season_units is what it "
+        "usually sells in them. A product sells outside its best months too, so never say that it sells only, mostly or "
+        "mainly then.\n\n"
         "Return:\n"
         "- dont, then do: the items of each side, at most five each, strongest first. Fewer good ones beat five weak ones. "
         "In an item, findings lists the finding ids it rests on, products up to three product ids to show under it, and "
@@ -449,7 +451,7 @@ FESTIVAL = JobKind(
         "because of the time of year. An idea needs an order, a season or stock behind it, is always unconfirmed, and is "
         "worded as something to try. When the stock fact of its product says it is out of stock or out at the supplier, "
         "the idea is to ask for it or get it back in time, never to feature it, and it does not share an item with "
-        "products that can be sold. Give none when nothing fits: many shops have no products for a given event.\n\n"
+        "products that can be sold. When such a product has owed units, say that those customers are waiting now. Give none when nothing fits: many shops have no products for a given event.\n\n"
         "Rules:\n"
         "1. Never write a digit. Every figure, date, percentage or amount is a placeholder copied exactly from the facts, "
         "such as {f3.n1} or {e.date}. Write other counts and periods in words. Product names often hold digits, so refer "
