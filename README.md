@@ -199,6 +199,7 @@ Sealing is AES-256-CBC with `SHA256(licence key)` as the key and `base64(iv + ci
 | `check` | Counts the facts it received; a connection test | `check-1` | low | 4,096 |
 | `review` | Reviews the day's cards and page figures: reasons, groups, moves, lead lines | `review-4` | high | 21,000 |
 | `catalog` | Judges whether a new listing replaced an older one | `catalog-1` | medium | 21,000 |
+| `festival` | Decides what goes on the Do and Don't lists for one sales event | `festival-1` | high | 21,000 |
 
 Kinds live in `kinds.py`. When a kind's instructions or schema change, raise its `prompt_version` in the same commit: the module stores it with every job.
 
@@ -208,8 +209,8 @@ This backend checks only the shape of an answer. Figures, evidence and targets a
 
 | Limit | Value |
 |-------|-------|
-| Open jobs per store | 3 |
-| Jobs per store in 24 hours | 50 |
+| Open jobs per customer account | 3 |
+| Jobs per customer account in 24 hours | 50 |
 | Fact sheet | 2 MB |
 | One Claude request | 5 minutes, 2 retries |
 | A job that does not finish | `interrupted` after 20 minutes |
