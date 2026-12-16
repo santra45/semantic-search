@@ -393,7 +393,7 @@ def _validate_festival_result(payload: dict, result: dict) -> None:
 
 FESTIVAL = JobKind(
     code="festival",
-    prompt_version="festival-2",
+    prompt_version="festival-3",
     effort="high",
     max_tokens=21000,
     system=(
@@ -410,9 +410,12 @@ FESTIVAL = JobKind(
         "- season: sales rise at this time of year with or without the event, and the event itself adds nothing that "
         "could be measured. ready: the date that seasonal rise usually starts. low: sales run below the weeks before. "
         "flat: the event changes little.\n"
-        "- restock: the product is short and an order can still arrive in time. steady: it sold in two or more orders at "
+        "- restock: the product is short and an order can still arrive in time; units owed to customers who are already "
+        "waiting are due now, not by the date of the event. steady: it sold in two or more orders at "
         "this event in at least two of the last three years. unavailable: it is out of stock and cannot arrive in time. "
-        "limited: some stock is left and more cannot arrive in time.\n"
+        "limited: some stock is left and more cannot arrive in time. supplier_out: its supplier has none right now and "
+        "there is still time before the event; nobody knows when it will be back, so never say that it will miss the "
+        "event or that it will be back for it.\n"
         "- refunded: refunded in at least a quarter of its orders. On many shops a refund means the order could not be "
         "supplied, not that the buyer was unhappy; you cannot tell which.\n"
         "- bulk: one order made up more than half of last time's units. faded: it sold in the two years before and not "
@@ -444,7 +447,9 @@ FESTIVAL = JobKind(
         "3. Add at most two ideas: items with no findings and one to three products, about what the names and categories "
         "tell you and the numbers cannot, such as which products suit the event as a gift or theme and which sell only "
         "because of the time of year. An idea needs an order, a season or stock behind it, is always unconfirmed, and is "
-        "worded as something to try. Give none when nothing fits: many shops have no products for a given event.\n\n"
+        "worded as something to try. When the stock fact of its product says it is out of stock or out at the supplier, "
+        "the idea is to ask for it or get it back in time, never to feature it, and it does not share an item with "
+        "products that can be sold. Give none when nothing fits: many shops have no products for a given event.\n\n"
         "Rules:\n"
         "1. Never write a digit. Every figure, date, percentage or amount is a placeholder copied exactly from the facts, "
         "such as {f3.n1} or {e.date}. Write other counts and periods in words. Product names often hold digits, so refer "
