@@ -204,7 +204,6 @@ FESTIVAL_PAYLOAD = {
     "products": [{"id": "p1", "list": "stock list", "facts": {"p1.name": "Pump"}}],
 }
 FESTIVAL_ITEM = {
-    "side": "do",
     "findings": ["f2"],
     "products": ["p1"],
     "text": "Keep pumps easy to find.",
@@ -216,9 +215,14 @@ FESTIVAL_ITEM = {
 def test_festival_kind_is_registered_with_a_strict_schema():
     festival = kinds.get_kind("festival")
     assert festival is kinds.FESTIVAL
-    assert festival.prompt_version == "festival-1"
+    assert festival.prompt_version == "festival-2"
     assert festival.schema["additionalProperties"] is False
-    for name, fields in (("items", kinds.FESTIVAL_ITEM_FIELDS), ("left_out", kinds.FESTIVAL_LEFT_OUT_FIELDS)):
+    assert festival.schema["required"] == ["dont", "do", "left_out"]
+    for name, fields in (
+        ("dont", kinds.FESTIVAL_ITEM_FIELDS),
+        ("do", kinds.FESTIVAL_ITEM_FIELDS),
+        ("left_out", kinds.FESTIVAL_LEFT_OUT_FIELDS),
+    ):
         schema = festival.schema["properties"][name]["items"]
         assert schema["additionalProperties"] is False
         assert set(schema["required"]) == set(schema["properties"]) == set(fields)
@@ -249,19 +253,20 @@ def test_festival_payload_and_result_are_accepted():
     kinds.FESTIVAL.validate_payload(FESTIVAL_PAYLOAD)
     kinds.FESTIVAL.validate_payload({**FESTIVAL_PAYLOAD, "products": []})
     kinds.FESTIVAL.validate_result(
-        FESTIVAL_PAYLOAD, {"items": [FESTIVAL_ITEM], "left_out": [{"finding": "f1", "reason": "Already said."}]}
+        FESTIVAL_PAYLOAD, {"dont": [], "do": [FESTIVAL_ITEM], "left_out": [{"finding": "f1", "reason": "Already said."}]}
     )
-    kinds.FESTIVAL.validate_result(FESTIVAL_PAYLOAD, {"items": [], "left_out": []})
+    kinds.FESTIVAL.validate_result(FESTIVAL_PAYLOAD, {"dont": [], "do": [], "left_out": []})
 
 
 @pytest.mark.parametrize(
     "result",
     [
-        {"items": [FESTIVAL_ITEM]},
-        {"items": "x", "left_out": []},
-        {"items": [{"side": "do"}], "left_out": []},
-        {"items": [FESTIVAL_ITEM] * (kinds.MAX_FESTIVAL_ITEMS + 1), "left_out": []},
-        {"items": [], "left_out": [{"finding": "f1"}]},
+        {"dont": [], "do": [FESTIVAL_ITEM]},
+        {"do": [FESTIVAL_ITEM], "left_out": []},
+        {"dont": "x", "do": [], "left_out": []},
+        {"dont": [], "do": [{"findings": ["f2"]}], "left_out": []},
+        {"dont": [FESTIVAL_ITEM] * (kinds.MAX_FESTIVAL_ITEMS + 1), "do": [], "left_out": []},
+        {"dont": [], "do": [], "left_out": [{"finding": "f1"}]},
     ],
 )
 def test_festival_result_needs_the_exact_shape(result):
