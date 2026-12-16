@@ -393,7 +393,7 @@ def _validate_festival_result(payload: dict, result: dict) -> None:
 
 FESTIVAL = JobKind(
     code="festival",
-    prompt_version="festival-4",
+    prompt_version="festival-5",
     effort="high",
     max_tokens=21000,
     system=(
@@ -428,9 +428,11 @@ FESTIVAL = JobKind(
         "orders_year_before and orders_two_years_before are its orders around the last three events, units_last and "
         "biggest_order_last belong to the last one, orders_recent covers the last twelve weeks, below_usual_price is how "
         "many of its event orders were sold under the usual price, expected is a rough forecast for this event, owed is "
-        "what customers have ordered and are still waiting for, season names its best months and season_units is what it "
-        "usually sells in them. A product sells outside its best months too, so never say that it sells only, mostly or "
-        "mainly then.\n\n"
+        "what customers have ordered and are still waiting for, season names its best months, season_units is what it "
+        "usually sells in the months of this event, as an average of up to five years, and season_units_last is what it "
+        "sold in them the last time. A product sells outside its best months too, so never say that it sells only, mostly "
+        "or mainly then. When season_units_last is zero or far below season_units the product has faded: the last figure "
+        "counts for more, so do not call it a good seller, and suggest another product when there is one.\n\n"
         "Return:\n"
         "- dont, then do: the items of each side, at most five each, strongest first. Fewer good ones beat five weak ones. "
         "In an item, findings lists the finding ids it rests on, products up to three product ids to show under it, and "

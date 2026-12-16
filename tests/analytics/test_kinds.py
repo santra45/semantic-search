@@ -215,9 +215,10 @@ FESTIVAL_ITEM = {
 def test_festival_kind_is_registered_with_a_strict_schema():
     festival = kinds.get_kind("festival")
     assert festival is kinds.FESTIVAL
-    assert festival.prompt_version == "festival-4"
+    assert festival.prompt_version == "festival-5"
     assert "supplier_out:" in festival.system
     assert "season names its best months" in festival.system
+    assert "season_units_last is zero" in festival.system
     assert festival.schema["additionalProperties"] is False
     assert festival.schema["required"] == ["dont", "do", "left_out"]
     for name, fields in (
