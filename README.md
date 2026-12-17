@@ -200,8 +200,11 @@ Sealing is AES-256-CBC with `SHA256(licence key)` as the key and `base64(iv + ci
 | `review` | Reviews the day's cards and page figures: reasons, groups, moves, lead lines | `review-4` | high | 21,000 |
 | `catalog` | Judges whether a new listing replaced an older one | `catalog-1` | medium | 21,000 |
 | `festival` | Decides what goes on the Do and Don't lists for one sales event | `festival-5` | high | 21,000 |
+| `story` | Works out what happened in the store over four weeks: asks for data, or writes the story | `story-1` | high | 21,000 |
 
-Kinds live in `kinds.py`. When a kind's instructions or schema change, raise its `prompt_version` in the same commit: the module stores it with every job.
+A `story` takes several jobs. Each gets everything found so far and answers with up to six questions, which the module runs on the store's data, or with the finished story. Nothing is kept here between two jobs. `story_text.py` turns the sheet into compact tables before Claude reads it, and with no rounds left the answer schema has no field for questions.
+
+Kinds live in `kinds.py`, the story in `story.py`, and what they share in `job_kind.py`. When a kind's instructions or schema change, raise its `prompt_version` in the same commit: the module stores it with every job.
 
 This backend checks only the shape of an answer. Figures, evidence and targets are checked by the module, which has the store's data.
 
