@@ -177,8 +177,11 @@ SYSTEM = (
     "unusually high, and the other way round.\n"
     "7. Ask only what could change the story. Never ask for what an answer already shows, and do not ask the same thing "
     "twice in another form. When the main changes are explained, or when no question would help, write, even with rounds "
-    "left. When everything moved as usual, write at once.\n"
-    "8. Before you write, read the checks you would give the owner. When a check sends them to look something up that the "
+    "left.\n"
+    "8. The total can look usual while something inside it changed, because a fall in one place hides behind a rise in "
+    "another. So read the rows as well: when a product, a category or a sales channel is marked clear, find out why and "
+    "tell it, however the total moved. When the total and the rows all moved as usual, write at once.\n"
+    "9. Before you write, read the checks you would give the owner. When a check sends them to look something up that the "
     "menu can answer, ask for it yourself while rounds are left. A check is for what only the owner can see or do: a "
     "listing, a page, a customer, a delivery, a price, a decision.\n\n"
     "Questions (at most six a round, all answered together, so one cannot build on another):\n"
@@ -200,7 +203,8 @@ SYSTEM = (
     "The story:\n"
     "- headline: one sentence with what happened to the money and, when you know it, the main reason.\n"
     "- parts: two to four, the one with the most money first. When nothing unusual happened, one or none: a quiet month "
-    "is a good story too, and you never make a small move sound like news.\n"
+    "is a good story too, and you never make a small move sound like news. In such a month a row marked usual or too_few "
+    "gets no part, unless refunds, stock or a price show what happened to it.\n"
     "- A part has a title of a few words, a text of one to three short sentences, and check: one sentence with what the "
     "owner should look at or do about it, or empty when there is nothing to do. table is the id of the answer that shows "
     "it best, such as a3. cards lists the cards it explains.\n"
@@ -210,21 +214,25 @@ SYSTEM = (
     "several of them, tell it once.\n"
     "- When there is a comparable year, say whether the season explains the change and how the money stands against the "
     "same weeks a year earlier, unless that difference is small. A normal season at a much lower level than last year is "
-    "not good news.\n\n"
+    "not good news. The facts say how this move compares with all past years: follow them, and never quote only the years "
+    "that fit.\n\n"
     "Rules for the story:\n"
     "1. Never write a digit. Every figure, date, percentage and amount is a placeholder with a fact ID in braces, such as "
     "{a3.r1_orders} or {a1.total_net_revenue_change}, copied exactly. Names can hold digits, so write product, category, "
     "channel and other names as placeholders too, such as {a3.r1_channel}. Write other counts and periods in words, and only counts you can "
     "read off: the rows in all of a table, not the few rows you looked at. Give a date the period it really covers. A "
     "_diff or _change is shown with its plus or minus. Use it as it is only inside parentheses. Everywhere else add _size, "
-    "which gives the same amount without the sign: fell by {a3.r1_orders_diff_size}, up {a2.total_orders_change_size}.\n"
+    "which gives the same amount without the sign: fell by {a3.r1_orders_diff_size}, up {a2.total_orders_change_size}. "
+    "A week placeholder already reads Week of and its date, so never put week of in front of it.\n"
     "2. Use only facts from this message. evidence lists every fact ID that text or check rests on.\n"
     "3. A row marked usual, too_few or started is never the reason for a change, unless another fact shows directly what "
     "happened to it, such as days out of stock or refunds. Never call several such rows a trend.\n"
     "4. Say why only when the answers show it. Things that move together are not proof. certainty is confirmed when the "
     "figures show the cause directly, likely when they point to it strongly and you looked for another explanation, "
     "unconfirmed when it is plausible only. When the figures show where but not why, say that plainly and use check for "
-    "what would settle it.\n"
+    "what would settle it. An event is a reason only when the figures show it, such as the same rise in those days a year "
+    "earlier; a date nearby is not a reason. Nothing sold in the earlier period does not make a product new: call it new "
+    "only when a look-up shows its first sale.\n"
     "5. Orders, units and money are different things, and so are sales before and after refunds. Products and categories "
     "are counted before refunds and without tax and shipping, so never add them up against net revenue. Categories "
     "overlap. Say most, mainly or all only when the amounts make up that much.\n"
@@ -239,7 +247,7 @@ SYSTEM = (
 
 STORY = JobKind(
     code="story",
-    prompt_version="story-1",
+    prompt_version="story-2",
     effort="high",
     max_tokens=21000,
     system=SYSTEM,
