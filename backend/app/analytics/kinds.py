@@ -1,29 +1,10 @@
-import json
-from dataclasses import dataclass
-from typing import Callable, Optional
+from typing import Optional
+
+from backend.app.analytics.job_kind import JobKind, fact_sheet_message
+from backend.app.analytics.story import STORY
 
 MAX_CHECK_FACTS = 2000
 MAX_CHECK_SAMPLE = 5
-
-
-@dataclass(frozen=True)
-class JobKind:
-    code: str
-    prompt_version: str
-    effort: str
-    max_tokens: int
-    system: str
-    schema: dict
-    validate_payload: Callable[[dict], None]
-    build_message: Callable[[dict], str]
-    validate_result: Callable[[dict, dict], None]
-
-
-FACT_SHEET_MARK = "Fact sheet (JSON):"
-
-
-def fact_sheet_message(payload: dict) -> str:
-    return FACT_SHEET_MARK + "\n" + json.dumps(payload, ensure_ascii=False, sort_keys=True)
 
 
 def fact_ids(payload: dict) -> set:
@@ -495,7 +476,7 @@ FESTIVAL = JobKind(
     validate_result=_validate_festival_result,
 )
 
-KINDS = {kind.code: kind for kind in (CHECK, REVIEW, CATALOG, FESTIVAL)}
+KINDS = {kind.code: kind for kind in (CHECK, REVIEW, CATALOG, FESTIVAL, STORY)}
 
 
 def get_kind(code: str) -> Optional[JobKind]:

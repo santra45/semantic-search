@@ -120,5 +120,5 @@ def test_fact_sheets_never_reach_the_sdk_debug_log(caplog):
         sdk.debug("Request options: %s", {"json_data": {"messages": [{"content": kinds.fact_sheet_message(PAYLOAD)}]}})
         sdk.debug("Request options: %s", {"json_data": {"messages": [{"content": "a chatbot question"}]}})
     messages = [record.getMessage() for record in caplog.records]
-    assert not any(kinds.FACT_SHEET_MARK in message for message in messages)
+    assert not any(claude.FACT_SHEET_MARK in message for message in messages)
     assert any("a chatbot question" in message for message in messages)

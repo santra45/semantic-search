@@ -7,7 +7,7 @@ from typing import Any, Optional
 import anthropic
 
 from backend.app import config
-from backend.app.analytics.kinds import FACT_SHEET_MARK, JobKind
+from backend.app.analytics.job_kind import FACT_SHEET_MARK, JobKind
 
 SDK_LOGGERS = ("anthropic", "anthropic._base_client")
 
@@ -98,7 +98,7 @@ def run(kind: JobKind, payload: dict, client: Optional[Any] = None) -> Outcome:
             system=kind.system,
             output_config={
                 "effort": kind.effort,
-                "format": {"type": "json_schema", "schema": kind.schema},
+                "format": {"type": "json_schema", "schema": kind.schema_for(payload)},
             },
             messages=[{"role": "user", "content": kind.build_message(payload)}],
         )
