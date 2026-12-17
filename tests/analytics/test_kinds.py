@@ -103,9 +103,9 @@ def test_review_payload_accepts_a_sheet():
     kinds.REVIEW.validate_payload({**REVIEW_PAYLOAD, "pages": {page: {"about": "x"} for page in kinds.REVIEW_PAGES}})
 
 
-def test_review_sections_cover_today_the_store_and_every_page():
+def test_review_sections_cover_today_and_every_page_and_leave_the_store_to_the_story():
     sections = kinds.REVIEW.schema["properties"]["items"]["items"]["properties"]["section"]["enum"]
-    assert sections == ["today", "store", *kinds.REVIEW_PAGES]
+    assert sections == ["today", *kinds.REVIEW_PAGES]
     assert all(page in kinds.REVIEW.system for page in kinds.REVIEW_PAGES)
 
 

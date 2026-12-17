@@ -98,7 +98,7 @@ def _validate_review_result(payload: dict, result: dict) -> None:
 
 REVIEW = JobKind(
     code="review",
-    prompt_version="review-4",
+    prompt_version="review-5",
     effort="high",
     max_tokens=21000,
     system=(
@@ -119,8 +119,7 @@ REVIEW = JobKind(
         "- move: a card that matters more or less than its statistics rank shows, because of what other cards or the "
         "context show. move is the number of places, from -3 (up) to 3 (down), never 0; text gives the reason in one "
         "sentence.\n"
-        "- lead: one or two sentences about the store as a whole, with section store and target store, only when "
-        "the context shows something no card says.\n\n"
+        "What happens in the store as a whole is told elsewhere on the page, so leave it out here.\n\n"
         "When the fact sheet has pages, you may also return items for them, with section set to the page id. The "
         "merchant opens these pages on their own, so each item must make sense there:\n"
         "- lead, for month, last_month, last_7d and last_30d, at most one each: one or two sentences with what sits "
@@ -160,9 +159,9 @@ REVIEW = JobKind(
         "8. Every item has all fields. Use section today for card items. members is empty unless kind is group; "
         "move is 0 unless kind is move.\n"
         "9. An item for a page uses only facts whose IDs start with that page's own prefix, plus s.season and s.event "
-        "facts, and never mentions another page or a card. Items for today and store use only c and s facts. In IDs, "
+        "facts, and never mentions another page or a card. Items for today use only c and s facts. In IDs, "
         "_prev and _ly are the earlier period and a year earlier, as the page's about says.\n"
-        "10. Say each thing once. Do not repeat what a page's says, its figures or a store lead already tell, and do "
+        "10. Say each thing once. Do not repeat what a page's says or its figures already tell, and do "
         "not give two pages the same lead: keep it where it fits best and leave the others out. On a page, start with "
         "the explanation, not with the totals the merchant can already see.\n"
         "11. Add up before you claim. Say most, mainly or all only when the amounts you cite make up that much of the "
@@ -179,7 +178,7 @@ REVIEW = JobKind(
                     "type": "object",
                     "properties": {
                         "kind": {"type": "string", "enum": ["group", "reason", "move", "lead"]},
-                        "section": {"type": "string", "enum": ["today", "store", *REVIEW_PAGES]},
+                        "section": {"type": "string", "enum": ["today", *REVIEW_PAGES]},
                         "target": {"type": "string"},
                         "text": {"type": "string"},
                         "evidence": {"type": "array", "items": {"type": "string"}},
