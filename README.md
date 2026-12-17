@@ -197,7 +197,7 @@ Sealing is AES-256-CBC with `SHA256(licence key)` as the key and `base64(iv + ci
 | Kind | What Claude does | Prompt | Effort | Max output tokens |
 |------|------------------|--------|--------|-------------------|
 | `check` | Counts the facts it received; a connection test | `check-1` | low | 4,096 |
-| `review` | Reviews the day's cards and page figures: reasons, groups, moves, lead lines | `review-4` | high | 21,000 |
+| `review` | Reviews the day's cards and page figures: reasons, groups, moves, lead lines | `review-5` | high | 21,000 |
 | `catalog` | Judges whether a new listing replaced an older one | `catalog-1` | medium | 21,000 |
 | `festival` | Decides what goes on the Do and Don't lists for one sales event | `festival-5` | high | 21,000 |
 | `story` | Works out what happened in the store over four weeks: asks for data, or writes the story | `story-2` | high | 21,000 |
