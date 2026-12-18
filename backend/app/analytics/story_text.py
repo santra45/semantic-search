@@ -14,7 +14,7 @@ def story_message(payload: dict) -> str:
     blocks = [
         FACT_SHEET_MARK,
         json.dumps(start, ensure_ascii=False, separators=(",", ":")),
-        _facts("Facts about the time of year and nearby events", payload.get("facts") or []),
+        _facts("Facts about the time of year, nearby events and silent sales channels", payload.get("facts") or []),
         "Answers so far:",
     ]
     said = set()

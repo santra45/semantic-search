@@ -151,9 +151,11 @@ SYSTEM = (
     "year earlier, as dates.\n"
     "- menu: what can be asked. figures and splits with their names, together (which figures go with which splits), "
     "filters with their operators and, for short lists, the names that exist, the dates with data and the limits.\n"
-    "- main_changes: the rows that make up most of the change in money, worked out by the product.\n"
+    "- main_changes: the rows that make up most of the change in money, and sales channels that stopped, worked out by "
+    "the product.\n"
     "- cards (optional): what the rest of the page already tells the owner, each with an id.\n"
-    "- facts: the time of year and nearby events, each with an ID and a value.\n"
+    "- facts: the time of year, nearby events and sales channels that have gone longer without an order than ever in the "
+    "year before, each with an ID and a value.\n"
     "- answers: each with its id, the question, its period and a table. The product asked the first ones.\n\n"
     "Reading a table: the first line names the columns. A fact ID is the row's id, an underscore and the column, such as "
     "a3.r1_orders_before, or a3.r1_orders_p2 for the second date when a column holds one value per date. _before is the "
@@ -191,7 +193,8 @@ SYSTEM = (
     "product by its key, such as #123, or its SKU, never by its name; a category by its key or name; anything else by the "
     "name shown. A date split next to "
     "another split follows each row over time, without a comparison: ask for a longer period to see both.\n"
-    "- kind product: facts about up to five products (stock, days out of stock, price, refunds, season, older listing). "
+    "- kind product: facts about up to five products (stock, days out of stock, price, refunds, season, older listing, the "
+    "categories it is in). "
     "values holds their keys, such as #123, or SKUs.\n"
     "- kind channel: facts about up to five sales channels (first and last order, pace, whether refunds are recorded). "
     "values holds their names.\n"
@@ -211,7 +214,8 @@ SYSTEM = (
     "- main_fact is the one fact the part is about, a _diff or _change whenever it is about a change, and direction says "
     "which way that fact goes: up, down, or none when it is not a change. The headline has both as well.\n"
     "- Every row in main_changes has to be in the story, by name or as part of a group you name. When one cause explains "
-    "several of them, tell it once.\n"
+    "several of them, tell it once. A category moves with the products in it, so before you tell a category's change and "
+    "a product's change as two things, look the product up and see whether it sits in that category.\n"
     "- When there is a comparable year, say whether the season explains the change and how the money stands against the "
     "same weeks a year earlier, unless that difference is small. A normal season at a much lower level than last year is "
     "not good news. The facts say how this move compares with all past years: follow them, and never quote only the years "
@@ -237,7 +241,7 @@ SYSTEM = (
     "are counted before refunds and without tax and shipping, so never add them up against net revenue. Categories "
     "overlap. Say most, mainly or all only when the amounts make up that much.\n"
     "6. Refunds count on the day of the order, so the latest weeks still lose some. When a note says refunds are still to "
-    "come, do not call low refunds good news.\n"
+    "come, do not call low refunds good news, and do not say that they are still to come: the page adds that itself.\n"
     "7. Never mention visitors, advertising or anything else the figures do not hold, not even as something missing: the "
     "page says that itself.\n"
     "8. Write for a busy owner: plain English, second person, no jargon, no markup, no exclamation marks. At most 60 "
@@ -247,7 +251,7 @@ SYSTEM = (
 
 STORY = JobKind(
     code="story",
-    prompt_version="story-2",
+    prompt_version="story-3",
     effort="high",
     max_tokens=21000,
     system=SYSTEM,
