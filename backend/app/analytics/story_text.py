@@ -20,8 +20,6 @@ def story_message(payload: dict) -> str:
     said = set()
     for entry in payload["answers"]:
         blocks.append(_answer(entry, said))
-    if payload.get("notes"):
-        blocks.append("Your notes from the last round:\n" + payload["notes"])
     left = payload["rounds_left"]
     blocks.append(
         "Rounds of questions left: none. Write the story now."

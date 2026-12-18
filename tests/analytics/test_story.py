@@ -75,8 +75,8 @@ PART = {
     "title": "Amazon stopped", "text": "{a2.r1_channel} sent no orders.", "check": "Check your listings.", "main_fact": "a2.r1_orders",
     "direction": "down", "table": "a2", "evidence": ["a2.r1_orders"], "cards": ["c1"], "certainty": "confirmed",
 }
-ASKS = {"notes": "Round one.", "questions": [QUESTION], "headline": NO_HEADLINE, "parts": []}
-WRITES = {"notes": "", "questions": [], "headline": HEADLINE, "parts": [PART]}
+ASKS = {"questions": [QUESTION], "headline": NO_HEADLINE, "parts": []}
+WRITES = {"questions": [], "headline": HEADLINE, "parts": [PART]}
 
 
 def strict(schema: dict) -> bool:
@@ -178,7 +178,7 @@ def test_the_message_shows_tables_with_the_ids_to_cite():
     assert "a4.p1 = Tape | TAPE-1 | #7 (product)\na4.p1_days_out = 9 of 16 days (Days out of stock)" in message
     assert "Not answered: There is no figure called profit." in message
     assert "s.season_1 = -43% (change in the same weeks of 2025)" in message
-    assert "Your notes from the last round:\nAmazon stopped." in message
+    assert "Amazon stopped. Why did the web shop fall?" not in message
     assert message.endswith("Rounds of questions left: 2. Ask or write.")
 
 
@@ -188,6 +188,13 @@ def test_the_message_says_a_note_once_and_when_to_write():
     assert message.count("only started selling") == 1
     assert "Your notes" not in message
     assert message.endswith("Rounds of questions left: none. Write the story now.")
+
+
+def test_the_story_job_never_asks_for_the_models_own_notes():
+    assert "notes" not in story.ROUND_SCHEMA["properties"]
+    assert "notes" not in story.LAST_ROUND_SCHEMA["properties"]
+    assert "nobody else reads" not in story.SYSTEM
+    assert "fill questions and leave" in story.SYSTEM
 
 
 def test_an_answer_without_rows_says_nothing_matched():
@@ -207,7 +214,6 @@ def test_story_result_takes_questions_or_a_story():
     [
         (0, ASKS),
         (2, {**ASKS, "questions": []}),
-        (2, {**ASKS, "notes": None}),
         (2, {**ASKS, "questions": "x"}),
         (2, {**ASKS, "questions": [{**QUESTION, "sql": "SELECT 1"}]}),
         (2, {**ASKS, "questions": [{**QUESTION, "kind": "customer"}]}),
