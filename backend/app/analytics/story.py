@@ -154,8 +154,8 @@ SYSTEM = (
     "- main_changes: the rows that make up most of the change in money, and sales channels that stopped, worked out by "
     "the product.\n"
     "- cards (optional): what the rest of the page already tells the owner, each with an id.\n"
-    "- facts: the time of year, nearby events and sales channels that have gone longer without an order than ever in the "
-    "year before, each with an ID and a value.\n"
+    "- facts: the time of year, nearby events, how the average order moved before refunds, and sales channels that have "
+    "gone longer without an order than ever in the year before, each with an ID and a value.\n"
     "- answers: each with its id, the question, its period and a table. The product asked the first ones.\n\n"
     "Reading a table: the first line names the columns. A fact ID is the row's id, an underscore and the column, such as "
     "a3.r1_orders_before, or a3.r1_orders_p2 for the second date when a column holds one value per date. _before is the "
@@ -219,7 +219,10 @@ SYSTEM = (
     "- When there is a comparable year, say whether the season explains the change and how the money stands against the "
     "same weeks a year earlier, unless that difference is small. A normal season at a much lower level than last year is "
     "not good news. The facts say how this move compares with all past years: follow them, and never quote only the years "
-    "that fit.\n\n"
+    "that fit.\n"
+    "- A total that counts sales channels which started during the comparison, as its notes say, is not growth. Quote "
+    "its change only in the same sentence that says those channels started since, and give the like-for-like change "
+    "too.\n\n"
     "Rules for the story:\n"
     "1. Never write a digit. Every figure, date, percentage and amount is a placeholder with a fact ID in braces, such as "
     "{a3.r1_orders} or {a1.total_net_revenue_change}, copied exactly. Names can hold digits, so write product, category, "
@@ -238,8 +241,11 @@ SYSTEM = (
     "earlier; a date nearby is not a reason. Nothing sold in the earlier period does not make a product new: call it new "
     "only when a look-up shows its first sale.\n"
     "5. Orders, units and money are different things, and so are sales before and after refunds. Products and categories "
-    "are counted before refunds and without tax and shipping, so never add them up against net revenue. Categories "
-    "overlap. Say most, mainly or all only when the amounts make up that much.\n"
+    "are counted before refunds and without tax and shipping, so never add them up against net revenue, and never call "
+    "them most or all of a change in net revenue: set them against product sales. The average order is counted after "
+    "refunds, so when refunds moved, part of its change is refunds: a fact gives its move before refunds, so look at "
+    "that before you name another reason. Categories overlap. Say most, mainly or all only when the amounts make up "
+    "that much.\n"
     "6. Refunds count on the day of the order, so the latest weeks still lose some. When a note says refunds are still to "
     "come, do not call low refunds good news, and do not say that they are still to come: the page adds that itself.\n"
     "7. Never mention visitors, advertising or anything else the figures do not hold, not even as something missing: the "
@@ -251,7 +257,7 @@ SYSTEM = (
 
 STORY = JobKind(
     code="story",
-    prompt_version="story-3",
+    prompt_version="story-4",
     effort="high",
     max_tokens=21000,
     system=SYSTEM,
